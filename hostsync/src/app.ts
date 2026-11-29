@@ -47,6 +47,7 @@ export const APP_PAGES = [
   '/properties',
   '/operations',
   '/team',
+  '/agency',
   '/inbox',
   '/reviews',
   '/financials',
@@ -250,15 +251,19 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
         reply.code(302).header('location', MY_JOBS_PAGE).send();
         return;
       }
-      // A signed-in user without a portfolio has no data to load. Send them to
-      // onboarding before any screen can fire ten failing API calls.
-      const portfolio = await queryOne<{ id: string }>(
-        'select id from portfolio where owner_id = $1 order by created_at limit 1',
-        [session.user.id]
-      );
-      if (!portfolio) {
-        reply.code(302).header('location', '/onboarding').send();
-        return;
+      // An agency admin can administer agents before they onboard their own
+      // workspace, so /agency is deliberately exempt from the portfolio guard.
+      if (path !== '/agency') {
+        // A signed-in user without a portfolio has no data to load. Send them to
+        // onboarding before any screen can fire ten failing API calls.
+        const portfolio = await queryOne<{ id: string }>(
+          'select id from portfolio where owner_id = $1 order by created_at limit 1',
+          [session.user.id]
+        );
+        if (!portfolio) {
+          reply.code(302).header('location', '/onboarding').send();
+          return;
+        }
       }
       sendShell(reply);
     });

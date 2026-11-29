@@ -40,6 +40,14 @@ import {
   resetWorkerPassword,
   setMemberActive,
 } from './team.ts';
+import {
+  agencyForAdmin,
+  agencyOverview,
+  createAgency,
+  createAgent,
+  requireAgencyAdmin,
+  setAgentActive,
+} from './agency.ts';
 import { listThreads, getThread, createConversation, REPLY_CHANNELS, reply as sendGuestReply } from './inbox.ts';
 import {
   getSettings as getReviewSettings,
@@ -384,10 +392,27 @@ export async function registerApi(
                where p.portfolio_id = $1 and b.status in ('confirmed','completed')) as bookings`,
           [portfolio.id]
         );
+        const membership = await queryOne<{
+          id: string;
+          name: string;
+          admin_user_id: string;
+        }>(
+          `select a.id, a.name, a.admin_user_id
+             from agency a join app_user u on u.agency_id = a.id
+            where u.id = $1`,
+          [request.session!.user.id]
+        );
         return {
           portfolio,
           properties: counts?.properties ?? 0,
           confirmedStays: counts?.bookings ?? 0,
+          agency: membership
+            ? {
+                id: membership.id,
+                name: membership.name,
+                isAdmin: membership.admin_user_id === request.session!.user.id,
+              }
+            : null,
         };
       });
 
@@ -1064,6 +1089,48 @@ export async function registerApi(
         const portfolio = await requirePortfolio(request.session!.user.id);
         const member = await setMemberActive(params(request).id!, portfolio.id, true);
         return { member };
+      });
+
+      // ---- agency: the layer above agents' own workspaces ---------------------
+      // Only the account named on the agency can call any of these. Agents keep
+      // their own isolated portfolio and see none of this.
+      api.post('/agency', async (request, reply) => {
+        const input = body(request);
+        const agency = await createAgency(request.session!.user.id, input.name);
+        reply.code(201).send({ agency });
+      });
+
+      api.get('/agency', async (request) => {
+        const agency = await requireAgencyAdmin(request.session!.user.id);
+        return agencyOverview(agency.id);
+      });
+
+      api.post('/agency/agents', async (request, reply) => {
+        const agency = await requireAgencyAdmin(request.session!.user.id);
+        const input = body(request);
+        const agent = await createAgent({
+          agencyId: agency.id,
+          name: String(input.name ?? ''),
+          email: String(input.email ?? ''),
+          password: String(input.password ?? ''),
+          portfolioName:
+            typeof input.portfolioName === 'string' && input.portfolioName.trim()
+              ? input.portfolioName
+              : undefined,
+        });
+        reply.code(201).send({ agent });
+      });
+
+      api.post('/agency/agents/:id/pause', async (request) => {
+        const agency = await requireAgencyAdmin(request.session!.user.id);
+        const agent = await setAgentActive(agency.id, params(request).id!, false);
+        return { agent };
+      });
+
+      api.post('/agency/agents/:id/resume', async (request) => {
+        const agency = await requireAgencyAdmin(request.session!.user.id);
+        const agent = await setAgentActive(agency.id, params(request).id!, true);
+        return { agent };
       });
 
       // ---- F-56 – F-61 reviews -----------------------------------------------
