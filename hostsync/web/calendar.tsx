@@ -140,7 +140,7 @@ export function CalendarScreen() {
       <section className="cal-head">
         <div className="cal-head-text">
           <p className="cal-range" data-testid="range-label">
-            {data?.range.label ?? rangeLabel(from, 21)}
+            {rangeLabel(from, days)}
           </p>
           <p className="cal-health" data-testid="sync-health">
             {health
