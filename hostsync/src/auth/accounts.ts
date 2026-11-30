@@ -313,14 +313,17 @@ export async function resetPassword(tokenInput: unknown, passwordInput: unknown)
 }
 
 export interface OnboardingInput {
-  portfolioName: string;
+  portfolioName?: string;
+  /** An agency admin gets an agency instead of a personal portfolio. */
+  agencyName?: string;
   displayName?: string | null;
   currency?: string;
 }
 
 export interface OnboardingResult {
   user: PublicUser;
-  portfolio: { id: string; name: string; currency: string };
+  portfolio: { id: string; name: string; currency: string } | null;
+  agency: { id: string; name: string } | null;
 }
 
 /** F-10. Creates the workspace the header pill reads (`TEST · 5 PROPERTIES`). */
@@ -328,10 +331,6 @@ export async function completeOnboarding(
   userId: string,
   input: OnboardingInput
 ): Promise<OnboardingResult> {
-  const name = typeof input.portfolioName === 'string' ? input.portfolioName.trim() : '';
-  if (name.length === 0) throw new ValidationError('portfolio name is required', 'portfolioName');
-  if (name.length > 120) throw new ValidationError('portfolio name is too long', 'portfolioName');
-
   const currency = (input.currency ?? 'KES').toUpperCase();
   if (!/^[A-Z]{3}$/.test(currency)) {
     throw new ValidationError('currency must be a 3-letter code', 'currency');
@@ -341,6 +340,45 @@ export async function completeOnboarding(
     typeof input.displayName === 'string' && input.displayName.trim().length > 0
       ? input.displayName.trim().slice(0, 120)
       : null;
+
+  // An agency admin starts with an agency and no personal portfolio. They can
+  // still create a workspace later if they manage properties themselves.
+  const agencyName = typeof input.agencyName === 'string' ? input.agencyName.trim() : '';
+  if (agencyName) {
+    if (agencyName.length > 120) throw new ValidationError('agency name is too long', 'agencyName');
+    return withTransaction(async (client) => {
+      const existing = await client.query<{ id: string }>(
+        'select id from agency where admin_user_id = $1',
+        [userId]
+      );
+      if (existing.rows[0]) throw new ConflictError('this account already runs an agency');
+
+      const inserted = await client.query<{ id: string; name: string }>(
+        `insert into agency (name, currency, admin_user_id) values ($1, $2, $3)
+         returning id, name`,
+        [agencyName, currency, userId]
+      );
+      const agency = inserted.rows[0];
+      if (!agency) throw new Error('agency insert returned no row');
+
+      const userRow = await client.query<UserRow>(
+        `update app_user
+            set onboarding_complete = true, agency_id = $2,
+                display_name = coalesce($3, display_name)
+          where id = $1
+          returning id, email, password_hash, display_name, is_verified,
+                    onboarding_complete, force_password_reset, disabled, account_role`,
+        [userId, agency.id, displayName]
+      );
+      const row = userRow.rows[0];
+      if (!row) throw new NotFoundError('user');
+      return { user: publicUser(row), portfolio: null, agency };
+    });
+  }
+
+  const name = typeof input.portfolioName === 'string' ? input.portfolioName.trim() : '';
+  if (name.length === 0) throw new ValidationError('portfolio name is required', 'portfolioName');
+  if (name.length > 120) throw new ValidationError('portfolio name is too long', 'portfolioName');
 
   const result = await withTransaction(async (client) => {
     const existing = await client.query<{ id: string }>(
@@ -377,7 +415,7 @@ export async function completeOnboarding(
     const row = userRow.rows[0];
     if (!row) throw new NotFoundError('user');
 
-    return { user: publicUser(row), portfolio };
+    return { user: publicUser(row), portfolio, agency: null };
   });
 
   return result;

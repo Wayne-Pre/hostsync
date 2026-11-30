@@ -197,7 +197,8 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
     if (!session) return;
     const input = body(request);
     const result = await completeOnboarding(session.user.id, {
-      portfolioName: String(input.portfolioName ?? ''),
+      portfolioName: typeof input.portfolioName === 'string' ? input.portfolioName : undefined,
+      agencyName: typeof input.agencyName === 'string' ? input.agencyName : undefined,
       displayName: typeof input.displayName === 'string' ? input.displayName : null,
       currency: typeof input.currency === 'string' ? input.currency : undefined,
     });

@@ -99,22 +99,38 @@ export function AppShell({ children }: { children: ReactNode }) {
     let cancelled = false;
     (async () => {
       try {
-        const [me, portfolio] = await Promise.all([
+        const [me, agency] = await Promise.all([
           getJson<{ user: Identity['user'] }>('/auth/me'),
-          getJson<{
-            portfolio: Identity['portfolio'];
-            properties: number;
-            confirmedStays: number;
-            agency: { isAdmin: boolean } | null;
-          }>('/api/portfolio'),
+          getJson<{ agency: { id: string; name: string } }>('/api/agency').catch((caught) => {
+            // 403 is the normal answer for an owner or an agent.
+            if (caught instanceof ApiError && caught.status === 403) return null;
+            throw caught;
+          }),
         ]);
+
+        // An agency admin created at signup has no personal portfolio yet;
+        // 409 is expected and must not look like a broken shell.
+        let portfolio: {
+          portfolio: Identity['portfolio'];
+          properties: number;
+          confirmedStays: number;
+        } | null = null;
+        try {
+          portfolio = await getJson('/api/portfolio');
+        } catch (caught) {
+          if (!(caught instanceof ApiError && caught.status === 409)) throw caught;
+        }
         if (cancelled) return;
         setIdentity({
           user: me.user,
-          portfolio: portfolio.portfolio,
-          properties: portfolio.properties,
-          confirmedStays: portfolio.confirmedStays,
-          agencyIsAdmin: portfolio.agency?.isAdmin ?? false,
+          portfolio: portfolio?.portfolio ?? {
+            id: '',
+            name: agency?.agency.name ?? 'Workspace',
+            currency: 'KES',
+          },
+          properties: portfolio?.properties ?? 0,
+          confirmedStays: portfolio?.confirmedStays ?? 0,
+          agencyIsAdmin: Boolean(agency),
         });
       } catch (caught) {
         if (cancelled) return;
