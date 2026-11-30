@@ -1,0 +1,33 @@
+name: nightly-backup
+
+# Free, no paid storage: pg_dump runs on GitHub's hosted runner and the gzipped
+# file is kept as an Actions artifact. Set the DATABASE_URL repository secret
+# to the Neon pooled connection string before relying on this.
+on:
+  schedule:
+    - cron: '17 2 * * *'
+  workflow_dispatch:
+
+jobs:
+  dump:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.1'
+      - name: Install dependencies
+        run: npm ci
+        working-directory: hostsync
+      - name: Dump the database
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: node scripts/backup.ts
+        working-directory: hostsync
+      - name: Keep the dump for 30 days
+        uses: actions/upload-artifact@v4
+        with:
+          name: hostsync-db-${{ github.run_id }}
+          path: hostsync/backups/*.sql.gz
+          retention-days: 30
+          if-no-files-found: error

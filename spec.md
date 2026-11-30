@@ -821,6 +821,7 @@ The properties and bookings screens (F-21–F-35) have their own browser test in
 | Agency accounts | **Done** — an agency sits above its agents. The admin creates each agent's account and workspace at `/agency`, sees a read-only roll-up across them, and can pause or resume a login. Agents are ordinary owners with their own portfolio, so isolation is unchanged and no account can administer another |
 | Property transfer | **Done** — the admin moves a property between agents; bookings, tasks, accounts and fee rules follow the property id, while ledger rows and draft statements follow the portfolio. An approved or paid statement blocks the move because frozen money cannot be rewritten |
 | Shared cleaners | **Done** — migration 018 lets one cleaner login belong to several rosters. `/my-jobs` merges the workspaces, each job names its agency, and pausing one roster does not end the login while another is still active |
+| Nightly backup | **Done** — `scripts/backup.ts` produces a verified gzipped `pg_dump`; the free GitHub Actions workflow keeps 30 days of dumps as artifacts. No paid storage or host disk needed |
 | Channel indicators | **Done** — the settings boxes are read-only: Airbnb/Booking.com/Vrbo turn on from real calendar feeds, Direct from a manual stay, WhatsApp from a saved business number; a click alone cannot fake a connection |
 | Automatic calendar sync | **Done** — the server syncs every workspace at startup (so each wake of a free host refreshes) and every 30 minutes while awake; `npm run sync:calendars` does one pass manually. T-26-style imports stay idempotent across workspaces |
 
@@ -842,13 +843,13 @@ The properties and bookings screens (F-21–F-35) have their own browser test in
 `node scripts/selfcheck.mjs` (typecheck → web bundle → migrations → **every** test file, one at a time) ends with:
 
 ```
-ℹ tests 188
-ℹ pass 188
+ℹ tests 189
+ℹ pass 189
 ℹ fail 0
 SELF-CHECK PASSED
 ```
 
-All 77 features (F-01 – F-77) and all 77 contract tests (T-01 – T-77) are covered; the extra 111 assertions are the defect-level tests the original could not ship (constraint races, pricing reproduction, SSRF gates, idempotent sync, honest failure states) plus the Stage 3 exit criteria (append-only ledger, frozen statements, zero-drift reconciliation, real statement detail, effective-dated fees), the HTTPS mail transport used in deployment, and the field-worker access flow.
+All 77 features (F-01 – F-77) and all 77 contract tests (T-01 – T-77) are covered; the extra 112 assertions are the defect-level tests the original could not ship (constraint races, pricing reproduction, SSRF gates, idempotent sync, honest failure states) plus the Stage 3 exit criteria (append-only ledger, frozen statements, zero-drift reconciliation, real statement detail, effective-dated fees), the HTTPS mail transport used in deployment, and the field-worker access flow.
 
 Reproduce it with:
 
