@@ -21,6 +21,14 @@ import { createSession, findSession, revokeSession, SESSION_TTL_DAYS } from './a
 import type { AuthenticatedSession } from './auth/sessions.ts';
 import { sendAsset, sendShell } from './web.ts';
 import { runCalendarSync } from './calendar-sync.ts';
+import {
+  createTwoFactorChallenge,
+  disableTwoFactor,
+  enableTwoFactor,
+  isTwoFactorEnabled,
+  startTwoFactorSetup,
+  verifyTwoFactorChallenge,
+} from './auth/twofactor.ts';
 
 export const SESSION_COOKIE = 'hs_session';
 const SESSION_MAX_AGE_SECONDS = SESSION_TTL_DAYS * 24 * 60 * 60;
@@ -156,9 +164,59 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
   app.post('/auth/login', async (request, reply) => {
     const input = body(request);
     const user = await authenticate(input.email, input.password);
+    // Office accounts with 2FA must finish the second step before a session
+    // exists. Cleaners keep the simple password-only path.
+    if (await isTwoFactorEnabled(user.id)) {
+      const challengeToken = await createTwoFactorChallenge(user.id);
+      reply.code(200).send({ twoFactor: true, challengeToken });
+      return;
+    }
     const session = await createSession(user.id, request.headers['user-agent']);
     setSessionCookie(reply, session.token);
     reply.code(200).send({ user: toPublicUser(user) });
+  });
+
+  // ---- two-factor authentication for office accounts ----------------------
+  app.post('/auth/2fa/verify', async (request, reply) => {
+    const input = body(request);
+    const user = await verifyTwoFactorChallenge(
+      String(input.challengeToken ?? ''),
+      String(input.code ?? '')
+    );
+    if (!user) {
+      reply.code(401).send({ error: 'invalid_code', message: 'that code did not work' });
+      return;
+    }
+    const session = await createSession(user.id, request.headers['user-agent']);
+    setSessionCookie(reply, session.token);
+    reply.code(200).send({ user: toPublicUser(user) });
+  });
+
+  app.get('/auth/2fa/status', async (request, reply) => {
+    const session = await requireSession(request, reply);
+    if (!session) return;
+    reply.send({ enabled: await isTwoFactorEnabled(session.user.id) });
+  });
+
+  app.post('/auth/2fa/setup', async (request, reply) => {
+    const session = await requireSession(request, reply);
+    if (!session) return;
+    reply.send(await startTwoFactorSetup(session.user.id));
+  });
+
+  app.post('/auth/2fa/enable', async (request, reply) => {
+    const session = await requireSession(request, reply);
+    if (!session) return;
+    const input = body(request);
+    reply.send(await enableTwoFactor(session.user.id, String(input.code ?? '')));
+  });
+
+  app.post('/auth/2fa/disable', async (request, reply) => {
+    const session = await requireSession(request, reply);
+    if (!session) return;
+    const input = body(request);
+    await disableTwoFactor(session.user.id, String(input.code ?? ''));
+    reply.send({ disabled: true });
   });
 
   app.get('/auth/me', async (request, reply) => {

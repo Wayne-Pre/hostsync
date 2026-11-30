@@ -50,6 +50,8 @@ export function Login() {
   const toast = useToast();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [challenge, setChallenge] = useState<string | null>(null);
+  const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -58,10 +60,25 @@ export function Login() {
     setBusy(true);
     setError(null);
     try {
-      const result = await sendJson<{ user: { accountRole?: string } }>('POST', '/auth/login', {
-        email,
-        password,
-      });
+      if (challenge) {
+        const result = await sendJson<{ user: { accountRole?: string } }>('POST', '/auth/2fa/verify', {
+          challengeToken: challenge,
+          code,
+        });
+        toast('Signed in');
+        window.location.assign(result.user?.accountRole === 'cleaner' ? '/my-jobs' : '/dashboard');
+        return;
+      }
+      const result = await sendJson<{
+        user?: { accountRole?: string };
+        twoFactor?: boolean;
+        challengeToken?: string;
+      }>('POST', '/auth/login', { email, password });
+      if (result.twoFactor && result.challengeToken) {
+        setChallenge(result.challengeToken);
+        setCode('');
+        return;
+      }
       toast('Signed in');
       window.location.assign(result.user?.accountRole === 'cleaner' ? '/my-jobs' : '/dashboard');
     } catch (caught) {
@@ -87,6 +104,22 @@ export function Login() {
       }
     >
       <form onSubmit={submit} className="form" noValidate>
+        {challenge ? (
+          <div className="field">
+            <label htmlFor="login-code">Authenticator code or recovery code</label>
+            <input
+              id="login-code"
+              data-testid="login-code"
+              required
+              autoComplete="one-time-code"
+              value={code}
+              onChange={(event) => setCode(event.target.value)}
+            />
+            <p className="field-hint">Open your authenticator app, or use one of your recovery codes.</p>
+          </div>
+        ) : null}
+        {!challenge ? (
+        <>
         <div className="field">
           <label htmlFor="login-email">Email</label>
           <input
@@ -111,13 +144,17 @@ export function Login() {
             onChange={(event) => setPassword(event.target.value)}
           />
         </div>
+        </>
+        ) : null}
         <FormError message={error} />
         <button className="btn btn-primary btn-block" type="submit" disabled={busy}>
-          {busy ? 'Signing in…' : 'Sign in'}
+          {challenge ? (busy ? 'Verifying…' : 'Verify code') : busy ? 'Signing in…' : 'Sign in'}
         </button>
-        <a className="link-quiet" href="/forgot-password">
-          Forgot your password?
-        </a>
+        {!challenge ? (
+          <a className="link-quiet" href="/forgot-password">
+            Forgot your password?
+          </a>
+        ) : null}
       </form>
     </AuthFrame>
   );

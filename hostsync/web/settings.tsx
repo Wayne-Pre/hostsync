@@ -44,18 +44,24 @@ export function SettingsScreen() {
   const [reviews, setReviews] = useState<ReviewSettings | null>(null);
   const [draft, setDraft] = useState<Partial<Settings>>({});
   const [error, setError] = useState<string | null>(null);
+  const [twoFactorEnabled, setTwoFactorEnabled] = useState(false);
+  const [twoFactorSetup, setTwoFactorSetup] = useState<{ secret: string; uri: string } | null>(null);
+  const [twoFactorCode, setTwoFactorCode] = useState('');
+  const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null);
 
   const load = useCallback(async () => {
     try {
-      const [portfolio, channelList, reviewSettings] = await Promise.all([
+      const [portfolio, channelList, reviewSettings, factor] = await Promise.all([
         getJson<{ settings: Settings }>('/api/portfolio/settings'),
         getJson<{ channels: ChannelState[] }>('/api/channels'),
         getJson<{ settings: ReviewSettings }>('/api/reviews'),
+        getJson<{ enabled: boolean }>('/auth/2fa/status'),
       ]);
       setSettings(portfolio.settings);
       setDraft(portfolio.settings);
       setChannels(channelList.channels);
       setReviews(reviewSettings.settings);
+      setTwoFactorEnabled(factor.enabled);
       setError(null);
     } catch {
       setError('Could not load the settings.');
@@ -86,6 +92,44 @@ export function SettingsScreen() {
       toast('Portfolio updated');
     } catch (caught) {
       toast(caught instanceof Error ? caught.message : 'Could not save the portfolio', 'error');
+    }
+  }
+
+  async function startTwoFactor() {
+    try {
+      const result = await sendJson<{ secret: string; uri: string }>('POST', '/auth/2fa/setup');
+      setTwoFactorSetup(result);
+      setTwoFactorCode('');
+      setRecoveryCodes(null);
+    } catch (caught) {
+      toast(caught instanceof Error ? caught.message : 'Could not start 2FA setup', 'error');
+    }
+  }
+
+  async function finishTwoFactor() {
+    try {
+      const result = await sendJson<{ codes: string[] }>('POST', '/auth/2fa/enable', {
+        code: twoFactorCode,
+      });
+      setRecoveryCodes(result.codes);
+      setTwoFactorSetup(null);
+      setTwoFactorCode('');
+      setTwoFactorEnabled(true);
+      toast('Two-factor authentication is on');
+    } catch (caught) {
+      toast(caught instanceof Error ? caught.message : 'That code did not work', 'error');
+    }
+  }
+
+  async function stopTwoFactor() {
+    try {
+      await sendJson('POST', '/auth/2fa/disable', { code: twoFactorCode });
+      setTwoFactorEnabled(false);
+      setTwoFactorCode('');
+      setRecoveryCodes(null);
+      toast('Two-factor authentication is off');
+    } catch (caught) {
+      toast(caught instanceof Error ? caught.message : 'That code did not work', 'error');
     }
   }
 
@@ -282,6 +326,67 @@ export function SettingsScreen() {
             </li>
           ))}
         </ul>
+      </section>
+
+      <section className="panel" aria-labelledby="two-factor-title">
+        <header className="panel-head">
+          <h2 id="two-factor-title">Two-factor authentication</h2>
+          <p>
+            {twoFactorEnabled
+              ? 'On. You will need your authenticator app or a recovery code at sign-in.'
+              : 'Off. Office accounts can require a second factor; field-worker logins stay simple.'}
+          </p>
+        </header>
+        <div className="settings-row">
+          {twoFactorSetup ? (
+            <div className="field">
+              <strong>1. Add this secret to your authenticator app</strong>
+              <code data-testid="two-factor-secret">{twoFactorSetup.secret}</code>
+              <small>{twoFactorSetup.uri}</small>
+              <label htmlFor="two-factor-code">2. Enter the 6-digit code it shows</label>
+              <input
+                id="two-factor-code"
+                data-testid="two-factor-code"
+                inputMode="numeric"
+                value={twoFactorCode}
+                onChange={(event) => setTwoFactorCode(event.target.value)}
+              />
+              <button type="button" className="btn btn-primary" data-testid="enable-two-factor" onClick={() => void finishTwoFactor()}>
+                Turn on 2FA
+              </button>
+            </div>
+          ) : recoveryCodes ? (
+            <div className="field">
+              <strong>Save these recovery codes now</strong>
+              <p className="muted">Each works once. They are not shown again.</p>
+              <div className="creds" data-testid="recovery-codes">
+                {recoveryCodes.map((code) => (
+                  <code key={code}>{code}</code>
+                ))}
+              </div>
+              <button type="button" className="btn" onClick={() => setRecoveryCodes(null)}>
+                Done
+              </button>
+            </div>
+          ) : twoFactorEnabled ? (
+            <div className="field">
+              <label htmlFor="two-factor-disable-code">Authenticator code to turn it off</label>
+              <input
+                id="two-factor-disable-code"
+                inputMode="numeric"
+                value={twoFactorCode}
+                onChange={(event) => setTwoFactorCode(event.target.value)}
+              />
+              <button type="button" className="btn" data-testid="disable-two-factor" onClick={() => void stopTwoFactor()}>
+                Turn off 2FA
+              </button>
+            </div>
+          ) : (
+            <button type="button" className="btn btn-primary" data-testid="setup-two-factor" onClick={() => void startTwoFactor()}>
+              Set up 2FA
+            </button>
+          )}
+        </div>
       </section>
     </div>
   );
