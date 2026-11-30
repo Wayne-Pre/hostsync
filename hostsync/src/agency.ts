@@ -348,7 +348,8 @@ export async function agencyOverview(agencyId: string): Promise<AgencyOverview> 
        from property p
        join portfolio pf on pf.id = p.portfolio_id
        join app_user u on u.id = pf.owner_id
-      where u.agency_id = $1 and p.deleted_at is null
+       join agency a on a.id = $1 and u.agency_id = a.id
+      where u.id <> a.admin_user_id and p.deleted_at is null
       order by p.name`,
     [agencyId]
   );

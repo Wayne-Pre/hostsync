@@ -138,4 +138,4 @@ Deliberate decisions:
 | 1 — schema, core, API | **Done** — gate 181/181, 0 fail |
 | 2 — agency screen | **Done** — targeted 3/3; full gate 183/184 (the one failure, T-38, passed standalone after a harness restart) |
 | 3 — transfer, shared cleaners | **Done** — full gate 187/187, 0 fail |
-| 4 — demo, docs, deploy | **Done locally** — full gate 188/188; live deploy and verification in progress |
+| 4 — demo, docs, deploy | **Done** — full gate 188/188, CI green, live roll-up verified with 2 agents / 5 properties / 5 jobs; cleaner sees both workspaces |
