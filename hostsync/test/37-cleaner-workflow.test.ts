@@ -6,7 +6,7 @@ import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { FastifyInstance } from 'fastify';
 import { buildApp } from '../src/app.ts';
-import { closePool } from '../src/db.ts';
+import { closePool, query } from '../src/db.ts';
 import { createCaptureTransport } from '../src/mail.ts';
 import { addDays, todayUTC } from '../src/dates.ts';
 import { createProperty, deleteUser, signUp } from './api-helpers.ts';
@@ -180,6 +180,15 @@ test('the manager can read the proof and the named audit trail', async () => {
   };
   assert.equal(proof.photos.length, 1, 'one proof photo was saved');
   assert.equal(proof.photos[0]?.by, 'Otieno Kefa');
+  assert.match(proof.photos[0]!.dataUrl, /^data:image\/png;base64,/);
+
+  const stored = await query<{ data_url: string | null; data: Buffer | null; mime_type: string | null }>(
+    'select data_url, data, mime_type from task_photo where task_id = $1',
+    [taskId]
+  );
+  assert.equal(stored[0]?.data_url, null, 'no base64 text is stored any more');
+  assert.ok(stored[0]?.data, 'the decoded bytes are stored');
+  assert.equal(stored[0]?.mime_type, 'image/png');
   const actions = proof.events.map((event) => event.action);
   assert.deepEqual(actions, ['start', 'check_checked', 'check_checked', 'check_checked',
     'check_checked', 'check_checked', 'photo_added', 'complete']);

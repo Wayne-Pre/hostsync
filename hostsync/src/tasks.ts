@@ -89,8 +89,17 @@ export interface TaskProof {
 export async function taskProof(taskId: string, portfolioId: string): Promise<TaskProof> {
   await ownedTask(taskId, portfolioId);
   const [photos, events] = await Promise.all([
-    query<{ id: string; data_url: string; caption: string | null; created_at: Date; by: string | null }>(
-      `select ph.id, ph.data_url, ph.caption, ph.created_at, u.display_name as by
+    query<{
+      id: string;
+      data_url: string | null;
+      encoded: string | null;
+      mime_type: string | null;
+      caption: string | null;
+      created_at: Date;
+      by: string | null;
+    }>(
+      `select ph.id, ph.data_url, encode(ph.data, 'base64') as encoded,
+              ph.mime_type, ph.caption, ph.created_at, u.display_name as by
          from task_photo ph left join app_user u on u.id = ph.uploaded_by
         where ph.task_id = $1 order by ph.created_at`,
       [taskId]
@@ -104,8 +113,13 @@ export async function taskProof(taskId: string, portfolioId: string): Promise<Ta
   ]);
   return {
     photos: photos.map((row) => ({
-      id: row.id, dataUrl: row.data_url, caption: row.caption,
-      createdAt: row.created_at.toISOString(), by: row.by,
+      id: row.id,
+      dataUrl: row.encoded
+        ? `data:${row.mime_type ?? 'image/jpeg'};base64,${row.encoded}`
+        : row.data_url ?? '',
+      caption: row.caption,
+      createdAt: row.created_at.toISOString(),
+      by: row.by,
     })),
     events: events.map((row) => ({
       id: row.id, action: row.action, detail: row.detail,
@@ -126,11 +140,16 @@ export async function addTaskPhoto(input: {
   if (!DATA_IMAGE.test(input.dataUrl)) {
     throw new ValidationError('a photo must be a data image', 'dataUrl');
   }
+  const bytes = Buffer.from(input.dataUrl.slice(input.dataUrl.indexOf(',') + 1), 'base64');
+  const mime = /^data:image\/(png|jpeg|jpg|webp|gif);base64,/.exec(input.dataUrl)?.[1] ?? 'jpeg';
+  if (bytes.length === 0 || bytes.length > 2_000_000) {
+    throw new ValidationError('a proof photo must be under 2 MB', 'dataUrl');
+  }
   const client = await withTransaction(async (tx) => {
     const inserted = await tx.query<{ id: string }>(
-      `insert into task_photo (task_id, uploaded_by, data_url, caption)
-       values ($1, $2, $3, $4) returning id`,
-      [input.taskId, input.actorId, input.dataUrl.slice(0, 1_500_000), input.caption]
+      `insert into task_photo (task_id, uploaded_by, data, mime_type, caption)
+       values ($1, $2, $3, $4, $5) returning id`,
+      [input.taskId, input.actorId, bytes, `image/${mime === 'jpg' ? 'jpeg' : mime}`, input.caption]
     );
     return inserted.rows[0]?.id;
   });

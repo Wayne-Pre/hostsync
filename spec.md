@@ -827,6 +827,7 @@ The properties and bookings screens (F-21–F-35) have their own browser test in
 | Calendar sync at scale | **Done** — feeds are fetched in bounded parallel batches (8 by default) across the whole pass; a secret-protected `/api/cron/sync` endpoint is driven by a free GitHub Actions cron every 30 minutes, so an idle instance is woken and synced independently of its in-process timer |
 | 200-property load check | **Done** — `npm run loadtest` seeds 200 properties / 400 stays / 400 jobs on a development database and times every main screen; results in `LOADTEST.md` (dashboard 171 ms p95 worst, others ≤27 ms p95) |
 | Calendar header | **Fixed** — the range label is derived from the current window with the shared formatter, so it moves the instant "Next week" is clicked instead of lagging behind the grid |
+| Proof photos (P1-6) | **Done** — migration 019 decodes legacy base64 rows into `bytea` and new uploads store bytes plus a mime type; the proof dialog still serves a data URL. Browser-side downscaling to 1200 px was already in place |
 | Channel indicators | **Done** — the settings boxes are read-only: Airbnb/Booking.com/Vrbo turn on from real calendar feeds, Direct from a manual stay, WhatsApp from a saved business number; a click alone cannot fake a connection |
 | Automatic calendar sync | **Done** — the server syncs every workspace at startup (so each wake of a free host refreshes) and every 30 minutes while awake; `npm run sync:calendars` does one pass manually. T-26-style imports stay idempotent across workspaces |
 
