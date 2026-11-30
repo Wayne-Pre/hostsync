@@ -32,7 +32,9 @@ function pgDumpBinary(): string {
   throw new Error('pg_dump not found — set PG_DUMP to its path');
 }
 
-const url = process.env.DATABASE_URL;
+// Copying a secret out of a dashboard often leaves a trailing newline, which
+// libpq reads as part of the sslmode value. Trim before handing it to pg_dump.
+const url = process.env.DATABASE_URL?.trim();
 if (!url) throw new Error('DATABASE_URL is required for a backup');
 
 const binary = pgDumpBinary();

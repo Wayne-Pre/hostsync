@@ -46,4 +46,13 @@ test('nightly backup produces a gzipped SQL dump that can be restored', (t) => {
   assert.match(sql, /CREATE TABLE public\.agency/, 'the agency schema is in the dump');
   assert.match(sql, /COPY public\.app_user/, 'real data is in the dump');
   assert.ok(sql.length > 5000, 'the dump is not empty');
+
+  // A value copied from a dashboard usually carries a trailing newline.
+  const url = process.env.DATABASE_URL ?? 'postgres://postgres@127.0.0.1:5433/hostsync';
+  const retried = execFileSync(process.execPath, ['scripts/backup.ts'], {
+    cwd: process.cwd(),
+    encoding: 'utf8',
+    env: { ...process.env, DATABASE_URL: `${url}\n`, BACKUP_DIR: DIR },
+  });
+  assert.match(retried, /Backup ready:/, 'a copied secret with a newline still works');
 });
