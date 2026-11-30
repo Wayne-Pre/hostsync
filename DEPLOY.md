@@ -116,6 +116,7 @@ npm run reconcile
 
 - Render free sleeps after 15 minutes without traffic; the next request waits about a minute.
 - Neon compute scales to zero after 5 minutes; the first query wakes it.
+- Free-tier reality: Render sleeps after ~15 minutes idle. `.github/workflows/keep-warm.yml` pings the landing page every 10 minutes from a free GitHub runner, and `render.yaml` now sets `PG_POOL_MAX=10` instead of 3 — both cost nothing. The ping is best-effort (GitHub can delay scheduled jobs); upgrade the Render plan only when there is revenue. Calendar sync also has its own external cron (P0-4), which wakes the app independently.
 - 1 GB database cap, 100 CU-hours/month, 5 GB egress.
 - Resend free: 100 emails/day.
 - No persistent disk: never write user uploads to the app filesystem.

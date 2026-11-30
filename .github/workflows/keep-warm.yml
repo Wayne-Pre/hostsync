@@ -1,0 +1,19 @@
+name: keep-warm
+
+# Render's free instance sleeps after ~15 minutes of inactivity. A free
+# GitHub-hosted runner pings the public landing page before that happens, so
+# the app stays responsive without paying for an always-on plan. This is
+# best-effort: scheduled GitHub jobs can be delayed under load. The real
+# guarantee comes from the external cron in sync-schedule.yml (P0-4), which
+# wakes the app and runs the sync even if a ping is missed.
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Wake HostSync
+        run: curl --fail --silent --show-error --max-time 25 https://hostsync.smartedge.agency/ > /dev/null

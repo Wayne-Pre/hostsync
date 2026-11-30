@@ -25,8 +25,10 @@ services:
         value: 'true'
       - key: NODE_VERSION
         value: '24.22.1'
+      # A handful of connections is enough for one free instance; 3 caused
+      # queues once several agents were active at the same time.
       - key: PG_POOL_MAX
-        value: '3'
+        value: '10'
       - key: HOST
         value: '0.0.0.0'
       # Free email delivery (Resend: 100 messages/day). Add your verified

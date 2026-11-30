@@ -823,6 +823,7 @@ The properties and bookings screens (F-21–F-35) have their own browser test in
 | Shared cleaners | **Done** — migration 018 lets one cleaner login belong to several rosters. `/my-jobs` merges the workspaces, each job names its agency, and pausing one roster does not end the login while another is still active |
 | Nightly backup | **Done** — `scripts/backup.ts` produces a verified gzipped `pg_dump`; the free GitHub Actions workflow keeps 30 days of dumps as artifacts. No paid storage or host disk needed |
 | Agency signup | **Done** — onboarding offers "I run an agency": a verified signup creates the agency admin and no personal portfolio, and lands on `/agency`. The shell tolerates the expected 409 from `/api/portfolio` |
+| Free-tier availability | **Done** — `render.yaml` raises `PG_POOL_MAX` to 10 at no cost, and a free GitHub Actions runner pings the app every 10 minutes so Render's free instance stays warm between syncs |
 | Channel indicators | **Done** — the settings boxes are read-only: Airbnb/Booking.com/Vrbo turn on from real calendar feeds, Direct from a manual stay, WhatsApp from a saved business number; a click alone cannot fake a connection |
 | Automatic calendar sync | **Done** — the server syncs every workspace at startup (so each wake of a free host refreshes) and every 30 minutes while awake; `npm run sync:calendars` does one pass manually. T-26-style imports stay idempotent across workspaces |
 
