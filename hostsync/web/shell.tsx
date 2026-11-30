@@ -17,6 +17,7 @@ export type { NavItem } from './nav.ts';
 /** Screens reachable from the shell that are not one of the ten sidebar items. */
 const PAGE_TITLE: Record<string, string> = {
   '/team': 'Team & access',
+  '/agency': 'Agency',
 };
 
 export interface Identity {
@@ -24,6 +25,7 @@ export interface Identity {
   portfolio: { id: string; name: string; currency: string };
   properties: number;
   confirmedStays: number;
+  agencyIsAdmin: boolean;
 }
 
 export function displayNameOf(identity: Identity): string {
@@ -99,9 +101,12 @@ export function AppShell({ children }: { children: ReactNode }) {
       try {
         const [me, portfolio] = await Promise.all([
           getJson<{ user: Identity['user'] }>('/auth/me'),
-          getJson<{ portfolio: Identity['portfolio']; properties: number; confirmedStays: number }>(
-            '/api/portfolio'
-          ),
+          getJson<{
+            portfolio: Identity['portfolio'];
+            properties: number;
+            confirmedStays: number;
+            agency: { isAdmin: boolean } | null;
+          }>('/api/portfolio'),
         ]);
         if (cancelled) return;
         setIdentity({
@@ -109,6 +114,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           portfolio: portfolio.portfolio,
           properties: portfolio.properties,
           confirmedStays: portfolio.confirmedStays,
+          agencyIsAdmin: portfolio.agency?.isAdmin ?? false,
         });
       } catch (caught) {
         if (cancelled) return;
@@ -139,6 +145,15 @@ export function AppShell({ children }: { children: ReactNode }) {
         >
           Team &amp; access
         </a>
+        {identity?.agencyIsAdmin ? (
+          <a
+            className={`nav-sub${pathname === '/agency' ? ' is-active' : ''}`}
+            href="/agency"
+            data-testid="agency-link"
+          >
+            Agency
+          </a>
+        ) : null}
       </aside>
 
       <div className="main">
@@ -164,6 +179,15 @@ export function AppShell({ children }: { children: ReactNode }) {
                 >
                   Team &amp; access
                 </a>
+                {identity?.agencyIsAdmin ? (
+                  <a
+                    className={`nav-sub${pathname === '/agency' ? ' is-active' : ''}`}
+                    href="/agency"
+                    onClick={() => setDrawerOpen(false)}
+                  >
+                    Agency
+                  </a>
+                ) : null}
                 {identity ? (
                   <div className="drawer-foot">
                     <span className="drawer-user">

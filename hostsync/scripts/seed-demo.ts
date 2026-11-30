@@ -173,6 +173,12 @@ async function main() {
         const net = gross - commission;
         const status = offset < 0 ? 'completed' : 'confirmed';
         const paid = offset < 0 || j === 4;
+        // A paid historical stay is booked into the current month's ledger.
+        // Fixed day offsets can land entirely in the previous month (or the
+        // next one) as the calendar rolls over, which would leave the finance
+        // screen showing zero revenue for a fully seeded demo.
+        const monthStart = `${today.slice(0, 7)}-01`;
+        const occurredOn = start < monthStart ? monthStart : start;
         const ref = `HS-${9000 + index * 10 + j}`;
 
         const b = await client.query(
@@ -196,7 +202,7 @@ async function main() {
             `insert into transaction (portfolio_id, property_id, booking_id, account_id, kind, category,
                amount_cents, description, posted, occurred_on)
              values ($1, $2, $3, $2, 'credit', 'booking_revenue', $4, $5, true, $6::date)`,
-            [portfolioId, propertyId, b.rows[0].id, gross, `Stay ${ref} — ${guest}`, start]
+            [portfolioId, propertyId, b.rows[0].id, gross, `Stay ${ref} — ${guest}`, occurredOn]
           );
           await client.query(
             'update property_account set balance_cents = balance_cents + $2 where property_id = $1',

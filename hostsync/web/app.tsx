@@ -16,6 +16,7 @@ import { Properties } from './properties.tsx';
 import { Bookings } from './bookings.tsx';
 import { MyJobs } from './myjobs.tsx';
 import { TeamScreen } from './team.tsx';
+import { AgencyScreen } from './agency.tsx';
 
 /**
  * The whole router.
@@ -42,7 +43,7 @@ export function App() {
 }
 
 function isAppPage(path: string): boolean {
-  return path === '/team' || NAV.some((item) => item.href === path);
+  return path === '/team' || path === '/agency' || NAV.some((item) => item.href === path);
 }
 
 function screenFor(path: string) {
@@ -50,6 +51,7 @@ function screenFor(path: string) {
   if (path === '/calendar') return <CalendarScreen />;
   if (path === '/operations') return <Operations />;
   if (path === '/team') return <TeamScreen />;
+  if (path === '/agency') return <AgencyScreen />;
   if (path === '/inbox') return <Inbox />;
   if (path === '/reviews') return <Reviews />;
   if (path === '/financials') return <Financials />;
