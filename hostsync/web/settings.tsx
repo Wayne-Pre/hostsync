@@ -13,6 +13,8 @@ interface Settings {
   defaultManagementFeeBps: number;
   businessName: string | null;
   businessPhone: string | null;
+  brandLogoUrl: string | null;
+  brandColor: string | null;
 }
 
 interface ChannelState {
@@ -76,6 +78,8 @@ export function SettingsScreen() {
             : draft.defaultManagementFeeBps / 100,
         businessName: draft.businessName ?? null,
         businessPhone: draft.businessPhone ?? null,
+        brandLogoUrl: draft.brandLogoUrl ?? null,
+        brandColor: draft.brandColor ?? null,
       });
       setSettings(result.settings);
       setDraft(result.settings);
@@ -176,6 +180,40 @@ export function SettingsScreen() {
               value={draft.businessPhone ?? ''}
               onChange={(event) => setDraft({ ...draft, businessPhone: event.target.value })}
             />
+          </div>
+          <div className="field">
+            <label htmlFor="portfolio-brand-name">Brand name in the sidebar</label>
+            <input
+              id="portfolio-brand-name"
+              data-testid="brand-name"
+              placeholder="HostSync"
+              value={draft.businessName ?? ''}
+              onChange={(event) => setDraft({ ...draft, businessName: event.target.value })}
+            />
+            <p className="field-hint">Leave empty to keep the HostSync mark.</p>
+          </div>
+          <div className="field">
+            <label htmlFor="portfolio-brand-logo">Brand logo URL</label>
+            <input
+              id="portfolio-brand-logo"
+              data-testid="brand-logo"
+              type="url"
+              placeholder="https://example.com/logo.png"
+              value={draft.brandLogoUrl ?? ''}
+              onChange={(event) => setDraft({ ...draft, brandLogoUrl: event.target.value })}
+            />
+            <p className="field-hint">An https image URL; nothing is uploaded to our database.</p>
+          </div>
+          <div className="field">
+            <label htmlFor="portfolio-brand-color">Accent colour</label>
+            <input
+              id="portfolio-brand-color"
+              data-testid="brand-color"
+              placeholder="#ab7d44"
+              value={draft.brandColor ?? ''}
+              onChange={(event) => setDraft({ ...draft, brandColor: event.target.value })}
+            />
+            <p className="field-hint">Six-digit hex, e.g. #ab7d44.</p>
           </div>
           <button type="button" className="btn btn-primary" onClick={savePortfolio}>
             Save portfolio

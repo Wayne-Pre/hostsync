@@ -408,6 +408,14 @@ export async function registerApi(
                where p.portfolio_id = $1 and b.status in ('confirmed','completed')) as bookings`,
           [portfolio.id]
         );
+        const brand = await queryOne<{
+          brand_logo_url: string | null;
+          brand_color: string | null;
+          business_name: string | null;
+        }>(
+          `select brand_logo_url, brand_color, business_name from portfolio where id = $1`,
+          [portfolio.id]
+        );
         const membership = await queryOne<{
           id: string;
           name: string;
@@ -419,7 +427,12 @@ export async function registerApi(
           [request.session!.user.id]
         );
         return {
-          portfolio,
+          portfolio: {
+            ...portfolio,
+            brandLogoUrl: brand?.brand_logo_url ?? null,
+            brandColor: brand?.brand_color ?? null,
+            businessName: brand?.business_name ?? null,
+          },
           properties: counts?.properties ?? 0,
           confirmedStays: counts?.bookings ?? 0,
           agency: membership

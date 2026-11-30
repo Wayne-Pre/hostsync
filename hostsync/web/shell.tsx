@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { getJson, ApiError } from './client.ts';
 import { NAV } from './nav.ts';
@@ -22,7 +22,14 @@ const PAGE_TITLE: Record<string, string> = {
 
 export interface Identity {
   user: { id: string; email: string; displayName: string | null; isVerified?: boolean };
-  portfolio: { id: string; name: string; currency: string };
+  portfolio: {
+    id: string;
+    name: string;
+    currency: string;
+    brandLogoUrl?: string | null;
+    brandColor?: string | null;
+    businessName?: string | null;
+  };
   properties: number;
   confirmedStays: number;
   agencyIsAdmin: boolean;
@@ -146,12 +153,18 @@ export function AppShell({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  const brandStyle = identity?.portfolio.brandColor
+    ? ({ '--gold': identity.portfolio.brandColor } as CSSProperties)
+    : undefined;
+  const brandName = identity?.portfolio.businessName || 'HostSync';
+  const brandMark = identity?.portfolio.brandLogoUrl || '/assets/logo.jpeg';
+
   return (
-    <div className="shell">
+    <div className="shell" style={brandStyle}>
       <aside className="sidebar" data-testid="sidebar">
         <a className="brand" href="/dashboard">
-          <img className="brand-mark" src="/assets/logo.jpeg" alt="" aria-hidden="true" />
-          HostSync
+          <img className="brand-mark" src={brandMark} alt="" aria-hidden="true" />
+          {brandName}
         </a>
         <NavLinks pathname={pathname} />
         <a
@@ -224,8 +237,9 @@ export function AppShell({ children }: { children: ReactNode }) {
             </Dialog.Portal>
           </Dialog.Root>
 
-          <a className="mobile-brand" href="/dashboard" aria-label="HostSync home">
-            HostSync<span className="mobile-brand-caret" aria-hidden="true">⌄</span>
+          <a className="mobile-brand" href="/dashboard" aria-label={`${brandName} home`}>
+            {brandName}
+            <span className="mobile-brand-caret" aria-hidden="true">⌄</span>
           </a>
 
           <div className="topbar-title">

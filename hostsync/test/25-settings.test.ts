@@ -26,6 +26,8 @@ interface Settings {
   defaultManagementFeeBps: number;
   businessName: string | null;
   businessPhone: string | null;
+  brandLogoUrl: string | null;
+  brandColor: string | null;
 }
 
 async function get<T>(url: string): Promise<T> {
@@ -108,6 +110,43 @@ test('T-73 the portfolio details round-trip, and 150 % is refused', async () => 
   const untouched = await get<{ settings: Settings }>('/api/portfolio/settings');
   assert.equal(untouched.settings.defaultManagementFeeBps, 1250);
   assert.equal(untouched.settings.name, 'Mwangi Stays');
+});
+
+test('white-label branding is validated and reaches the shell header', async () => {
+  const badColor = await app.inject({
+    method: 'PATCH',
+    url: '/api/portfolio/settings',
+    headers: { cookie: user.cookie },
+    payload: { brandColor: 'red' },
+  });
+  assert.equal(badColor.statusCode, 422, badColor.body);
+  assert.equal((badColor.json() as { field: string }).field, 'brandColor');
+
+  const badLogo = await app.inject({
+    method: 'PATCH',
+    url: '/api/portfolio/settings',
+    headers: { cookie: user.cookie },
+    payload: { brandLogoUrl: 'http://insecure.test/logo.png' },
+  });
+  assert.equal(badLogo.statusCode, 422, badLogo.body);
+  assert.equal((badLogo.json() as { field: string }).field, 'brandLogoUrl');
+
+  await send<{ settings: Settings }>('PATCH', '/api/portfolio/settings', {
+    businessName: 'SmartEdge Stays',
+    brandLogoUrl: 'https://cdn.example.test/logo.png',
+    brandColor: '#123abc',
+  });
+  const reread = await get<{ settings: Settings }>('/api/portfolio/settings');
+  assert.equal(reread.settings.businessName, 'SmartEdge Stays');
+  assert.equal(reread.settings.brandColor, '#123abc');
+  assert.equal(reread.settings.brandLogoUrl, 'https://cdn.example.test/logo.png');
+
+  const header = await get<{
+    portfolio: { businessName: string | null; brandColor: string | null; brandLogoUrl: string | null };
+  }>('/api/portfolio');
+  assert.equal(header.portfolio.businessName, 'SmartEdge Stays', 'the shell can white-label');
+  assert.equal(header.portfolio.brandColor, '#123abc');
+  assert.equal(header.portfolio.brandLogoUrl, 'https://cdn.example.test/logo.png');
 });
 
 test('T-74 the review automation switch and delay are stored, and 31 days is refused', async () => {

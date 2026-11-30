@@ -829,6 +829,7 @@ The properties and bookings screens (F-21–F-35) have their own browser test in
 | Calendar header | **Fixed** — the range label is derived from the current window with the shared formatter, so it moves the instant "Next week" is clicked instead of lagging behind the grid |
 | Proof photos (P1-6) | **Done** — migration 019 decodes legacy base64 rows into `bytea` and new uploads store bytes plus a mime type; the proof dialog still serves a data URL. Browser-side downscaling to 1200 px was already in place |
 | Money attribution (P1-7) | **Done** — confirm/cancel actor on bookings, `created_by` on ledger rows, statement approver/payer names in the API and UI; the append-only ledger's FK was corrected so account erasure still works |
+| White-label (P1-9) | **Done** — a workspace can set its own sidebar name, https logo URL and validated hex accent; the shell applies them as CSS variables, and the header API exposes them |
 | Channel indicators | **Done** — the settings boxes are read-only: Airbnb/Booking.com/Vrbo turn on from real calendar feeds, Direct from a manual stay, WhatsApp from a saved business number; a click alone cannot fake a connection |
 | Automatic calendar sync | **Done** — the server syncs every workspace at startup (so each wake of a free host refreshes) and every 30 minutes while awake; `npm run sync:calendars` does one pass manually. T-26-style imports stay idempotent across workspaces |
 
@@ -850,13 +851,13 @@ The properties and bookings screens (F-21–F-35) have their own browser test in
 `node scripts/selfcheck.mjs` (typecheck → web bundle → migrations → **every** test file, one at a time) ends with:
 
 ```
-ℹ tests 194
-ℹ pass 194
+ℹ tests 195
+ℹ pass 195
 ℹ fail 0
 SELF-CHECK PASSED
 ```
 
-All 77 features (F-01 – F-77) and all 77 contract tests (T-01 – T-77) are covered; the extra 117 assertions are the defect-level tests the original could not ship (constraint races, pricing reproduction, SSRF gates, idempotent sync, honest failure states) plus the Stage 3 exit criteria (append-only ledger, frozen statements, zero-drift reconciliation, real statement detail, effective-dated fees), the HTTPS mail transport used in deployment, and the field-worker access flow.
+All 77 features (F-01 – F-77) and all 77 contract tests (T-01 – T-77) are covered; the extra 118 assertions are the defect-level tests the original could not ship (constraint races, pricing reproduction, SSRF gates, idempotent sync, honest failure states) plus the Stage 3 exit criteria (append-only ledger, frozen statements, zero-drift reconciliation, real statement detail, effective-dated fees), the HTTPS mail transport used in deployment, and the field-worker access flow.
 
 Reproduce it with:
 

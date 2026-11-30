@@ -17,6 +17,8 @@ export interface PortfolioSettings {
   defaultManagementFeeBps: number;
   businessName: string | null;
   businessPhone: string | null;
+  brandLogoUrl: string | null;
+  brandColor: string | null;
 }
 
 export interface ChannelState {
@@ -42,8 +44,11 @@ export async function portfolioSettings(portfolioId: string): Promise<PortfolioS
     default_management_fee_bps: number;
     business_name: string | null;
     business_phone: string | null;
+    brand_logo_url: string | null;
+    brand_color: string | null;
   }>(
-    `select name, currency, timezone, default_management_fee_bps, business_name, business_phone
+    `select name, currency, timezone, default_management_fee_bps, business_name, business_phone,
+            brand_logo_url, brand_color
        from portfolio where id = $1`,
     [portfolioId]
   );
@@ -56,6 +61,8 @@ export async function portfolioSettings(portfolioId: string): Promise<PortfolioS
     defaultManagementFeeBps: Number(row.default_management_fee_bps),
     businessName: row.business_name,
     businessPhone: row.business_phone,
+    brandLogoUrl: row.brand_logo_url,
+    brandColor: row.brand_color,
   };
 }
 
@@ -105,13 +112,42 @@ export async function updatePortfolioSettings(
       ? current.businessPhone
       : String(input.businessPhone).trim() || null;
 
+  let brandLogoUrl = current.brandLogoUrl;
+  if (input.brandLogoUrl !== undefined) {
+    const value = String(input.brandLogoUrl).trim() || null;
+    if (value && !/^https:\/\/[^\s]+\.(png|jpe?g|webp|svg)$/i.test(value)) {
+      throw new ValidationError('the logo must be an https image URL', 'brandLogoUrl');
+    }
+    brandLogoUrl = value;
+  }
+
+  let brandColor = current.brandColor;
+  if (input.brandColor !== undefined) {
+    const value = String(input.brandColor).trim() || null;
+    if (value && !/^#[0-9a-fA-F]{6}$/.test(value)) {
+      throw new ValidationError('the brand colour must be a hex code like #ab7d44', 'brandColor');
+    }
+    brandColor = value;
+  }
+
   const updated = await queryOne<{ id: string }>(
     `update portfolio
         set name = $2, currency = $3, timezone = $4, default_management_fee_bps = $5,
-            business_name = $6, business_phone = $7, updated_at = now()
+            business_name = $6, business_phone = $7, brand_logo_url = $8, brand_color = $9,
+            updated_at = now()
       where id = $1
       returning id`,
-    [portfolioId, name, currency, timezone, feeBps, businessName, businessPhone]
+    [
+      portfolioId,
+      name,
+      currency,
+      timezone,
+      feeBps,
+      businessName,
+      businessPhone,
+      brandLogoUrl,
+      brandColor,
+    ]
   );
   if (!updated) throw new NotFoundError('portfolio');
 
