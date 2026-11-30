@@ -6,7 +6,7 @@ import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { FastifyInstance } from 'fastify';
 import { buildApp } from '../src/app.ts';
-import { closePool } from '../src/db.ts';
+import { closePool, query } from '../src/db.ts';
 import { createCaptureTransport } from '../src/mail.ts';
 import { createProperty, deleteUser, signUp } from './api-helpers.ts';
 import type { ApiUser } from './api-helpers.ts';
@@ -33,7 +33,8 @@ interface Overview {
     draftStatements: number;
     monthRevenueCents: number;
   };
-  agents: Array<{ id: string; name: string; email: string; properties: number }>;
+  agents: Array<{ id: string; name: string; email: string; portfolioId: string; properties: number }>;
+  properties: Array<{ id: string; name: string; portfolioId: string; agentName: string }>;
 }
 
 function post(url: string, cookie: string, payload: Record<string, unknown>) {
@@ -211,4 +212,63 @@ test('pausing an agent ends their session; resuming lets them sign in again', as
   assert.equal(back.statusCode, 200, back.body);
   agentACookie = `hs_session=${back.cookies.find((entry) => entry.name === 'hs_session')?.value}`;
   agentA.cookie = agentACookie;
+});
+
+test('the admin sees every property and can move one to another agent', async () => {
+  const before = (
+    await app.inject({ method: 'GET', url: '/api/agency', headers: { cookie: admin.cookie } })
+  ).json() as Overview;
+  const property = before.properties.find((entry) => entry.agentName === 'Brian Omondi');
+  assert.ok(property, 'Brian has a property in the roll-up');
+  const target = before.agents.find((entry) => entry.id === agentBId)!;
+
+  const moved = await post(`/api/agency/properties/${property!.id}/transfer`, admin.cookie, {
+    toAgentId: target.id,
+  });
+  assert.equal(moved.statusCode, 200, moved.body);
+
+  const after = (
+    await app.inject({ method: 'GET', url: '/api/agency', headers: { cookie: admin.cookie } })
+  ).json() as Overview;
+  const relocated = after.properties.find((entry) => entry.id === property!.id)!;
+  assert.equal(relocated.agentName, 'Grace Wanjiku');
+  assert.equal(relocated.portfolioId, target.portfolioId);
+
+  const oldAgent = await app.inject({
+    method: 'GET',
+    url: `/api/properties/${property!.id}`,
+    headers: { cookie: agentACookie },
+  });
+  assert.equal(oldAgent.statusCode, 404, 'the old agent loses access');
+  const newAgent = await app.inject({
+    method: 'GET',
+    url: `/api/properties/${property!.id}`,
+    headers: { cookie: agentBCookie },
+  });
+  assert.equal(newAgent.statusCode, 200, 'the new agent gains it');
+});
+
+test('a settled statement freezes a property, and outsiders cannot be targets', async () => {
+  const overview = (
+    await app.inject({ method: 'GET', url: '/api/agency', headers: { cookie: admin.cookie } })
+  ).json() as Overview;
+  const property = overview.properties[0]!;
+  const grace = overview.agents.find((entry) => entry.id === agentBId)!;
+
+  const refused = await post(`/api/agency/properties/${property.id}/transfer`, admin.cookie, {
+    toAgentId: admin.userId,
+  });
+  assert.equal(refused.statusCode, 404, 'the admin is not a transfer target');
+
+  await query(
+    `insert into statement (portfolio_id, property_id, owner_name, period_start, period_end, status)
+     values ($1, $2, 'Settled owner', date '2026-01-01', date '2026-01-31', 'approved')`,
+    [grace.portfolioId, property.id]
+  );
+
+  const blocked = await post(`/api/agency/properties/${property.id}/transfer`, admin.cookie, {
+    toAgentId: agentAId,
+  });
+  assert.equal(blocked.statusCode, 409, blocked.body);
+  assert.match(blocked.json().message, /settled statement/i);
 });

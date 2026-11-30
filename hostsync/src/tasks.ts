@@ -8,7 +8,7 @@
  */
 import { query, queryOne, withTransaction } from './db.ts';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from './errors.ts';
-import { TURNOVER_CHECKLIST, loadBoard } from './operations.ts';
+import { BOARD_COLUMNS, TURNOVER_CHECKLIST, loadBoard } from './operations.ts';
 import type { Board, TaskCard, TaskKind, TaskStatus } from './operations.ts';
 import type { WorkerMembership } from './team.ts';
 
@@ -42,26 +42,42 @@ export async function assertAssignedTo(
   if (!row) throw new ForbiddenError('that job is not assigned to you');
 }
 
-/** The cleaner's own jobs, scoped to their portfolio and their roster name. */
-export async function listMyJobs(membership: WorkerMembership): Promise<Board> {
-  return loadBoard(membership.portfolioId, new Date().toISOString().slice(0, 10)).then((board) => {
-    const columns = board.columns.map((column) => ({
-      ...column,
-      tasks: column.tasks.filter((task) => task.assignee === membership.name),
-      count: column.tasks.filter((task) => task.assignee === membership.name).length,
-    }));
-    const tasks = columns.flatMap((column) => column.tasks);
-    return {
-      ...board,
-      columns,
-      counters: {
-        unassigned: 0,
-        dueToday: tasks.filter((task) => task.status !== 'done' && task.dueToday).length,
-        blocked: tasks.filter((task) => task.status !== 'done' && task.blocked).length,
-        needsSomeone: 0,
-      },
-    };
+/**
+ * The cleaner's own jobs across every roster they belong to. Each task is
+ * filtered by the assignee name of the workspace that owns it, so a shared
+ * cleaner sees the right jobs in each agency and nothing else.
+ */
+export async function listMyJobs(memberships: WorkerMembership[]): Promise<Board> {
+  const today = new Date().toISOString().slice(0, 10);
+  const boards = await Promise.all(
+    memberships.map((membership) => loadBoard(membership.portfolioId, today))
+  );
+
+  const tasks: TaskCard[] = [];
+  for (const [index, board] of boards.entries()) {
+    const membership = memberships[index]!;
+    for (const column of board.columns) {
+      for (const task of column.tasks) {
+        if (task.assignee !== membership.name) continue;
+        tasks.push({ ...task, workspaceName: membership.portfolioName });
+      }
+    }
+  }
+
+  const columns = BOARD_COLUMNS.map((column) => {
+    const mine = tasks.filter((task) => task.column === column.key);
+    return { key: column.key, label: column.label, count: mine.length, tasks: mine };
   });
+
+  return {
+    columns,
+    counters: {
+      unassigned: 0,
+      dueToday: tasks.filter((task) => task.status !== 'done' && task.dueToday).length,
+      blocked: tasks.filter((task) => task.status !== 'done' && task.blocked).length,
+      needsSomeone: 0,
+    },
+  };
 }
 
 export interface TaskProof {

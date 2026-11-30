@@ -41,10 +41,18 @@ export interface AgencyTotals {
   monthRevenueCents: number;
 }
 
+export interface AgencyProperty {
+  id: string;
+  name: string;
+  portfolioId: string;
+  agentName: string;
+}
+
 export interface AgencyOverview {
   agency: Agency;
   totals: AgencyTotals;
   agents: AgencyAgent[];
+  properties: AgencyProperty[];
 }
 
 interface AgencyRow {
@@ -329,6 +337,22 @@ export async function agencyOverview(agencyId: string): Promise<AgencyOverview> 
     [portfolioIds]
   );
 
+  const propertyRows = await query<{
+    id: string;
+    name: string;
+    portfolio_id: string;
+    agent_name: string;
+  }>(
+    `select p.id, p.name, p.portfolio_id,
+            coalesce(nullif(btrim(u.display_name), ''), split_part(u.email, '@', 1)) as agent_name
+       from property p
+       join portfolio pf on pf.id = p.portfolio_id
+       join app_user u on u.id = pf.owner_id
+      where u.agency_id = $1 and p.deleted_at is null
+      order by p.name`,
+    [agencyId]
+  );
+
   return {
     agency: mapAgency(agency),
     totals: {
@@ -340,5 +364,101 @@ export async function agencyOverview(agencyId: string): Promise<AgencyOverview> 
       monthRevenueCents: Number(totals?.month_revenue_cents ?? 0),
     },
     agents,
+    properties: propertyRows.map((row) => ({
+      id: row.id,
+      name: row.name,
+      portfolioId: row.portfolio_id,
+      agentName: row.agent_name,
+    })),
+  };
+}
+
+/**
+ * Move a property to another agent in the same agency. Bookings, tasks,
+ * accounts, fee rules and photos follow the property through its id; the
+ * ledger rows and draft statements carry portfolio_id too and move as well.
+ * An approved or paid statement is frozen, so a property with settled money
+ * cannot be rewritten — the admin must resolve that period first.
+ */
+export async function transferProperty(input: {
+  agencyId: string;
+  propertyId: string;
+  toAgentId: string;
+  actorId: string;
+}): Promise<{ propertyId: string; fromAgentId: string; toAgentId: string }> {
+  const frozen = await queryOne<{ count: number }>(
+    `select count(*)::int as count from statement
+      where property_id = $1 and status in ('approved', 'paid')`,
+    [input.propertyId]
+  );
+  if ((frozen?.count ?? 0) > 0) {
+    throw new ConflictError(
+      'this property has a settled statement — its money history cannot be moved'
+    );
+  }
+
+  const source = await queryOne<{ owner_id: string; name: string }>(
+    `select u.owner_id, p.name
+       from (
+         select pf.id, pf.owner_id
+           from portfolio pf
+           join app_user u on u.id = pf.owner_id
+          where u.agency_id = $2
+            and u.id <> (select admin_user_id from agency where id = $2)
+       ) u
+       join property p on p.portfolio_id = u.id
+      where p.id = $1 and p.deleted_at is null`,
+    [input.propertyId, input.agencyId]
+  );
+  if (!source) throw new NotFoundError('property');
+
+  const target = await queryOne<{ id: string; portfolio_id: string }>(
+    `select u.id, pf.id as portfolio_id
+       from app_user u
+       join portfolio pf on pf.owner_id = u.id
+      where u.id = $1 and u.agency_id = $2
+        and u.account_role = 'owner'
+        and u.id <> (select admin_user_id from agency where id = $2)`,
+    [input.toAgentId, input.agencyId]
+  );
+  if (!target) throw new NotFoundError('agent');
+  if (target.id === source.owner_id) {
+    throw new ConflictError('that agent already owns this property');
+  }
+
+  await withTransaction(async (client) => {
+    await client.query(
+      'update property set portfolio_id = $2, updated_at = now() where id = $1',
+      [input.propertyId, target.portfolio_id]
+    );
+    await client.query(
+      'update transaction set portfolio_id = $2 where property_id = $1',
+      [input.propertyId, target.portfolio_id]
+    );
+    await client.query(
+      `update statement set portfolio_id = $2
+        where property_id = $1 and status = 'draft'`,
+      [input.propertyId, target.portfolio_id]
+    );
+    await client.query(
+      `insert into agency_event (agency_id, actor_id, action, detail)
+       values ($1, $2, 'property_transferred', $3::jsonb)`,
+      [
+        input.agencyId,
+        input.actorId,
+        JSON.stringify({
+          propertyId: input.propertyId,
+          name: source.name,
+          fromAgentId: source.owner_id,
+          toAgentId: target.id,
+        }),
+      ]
+    );
+  });
+
+  return {
+    propertyId: input.propertyId,
+    fromAgentId: source.owner_id,
+    toAgentId: target.id,
   };
 }

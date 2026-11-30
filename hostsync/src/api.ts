@@ -4,6 +4,7 @@ import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '.
 import { addDays, isISODate, nightsBetween, todayUTC } from './dates.ts';
 import { findSession } from './auth/sessions.ts';
 import type { AuthenticatedSession } from './auth/sessions.ts';
+import type { WorkerMembership } from './team.ts';
 import {
   createBooking,
   confirmBooking,
@@ -34,7 +35,8 @@ import {
 import {
   addMember,
   createWorkerAccount,
-  findWorkerMembership,
+  findWorkerMemberships,
+  linkWorkerAccount,
   listAssignableTeam,
   listTeam,
   resetWorkerPassword,
@@ -47,6 +49,7 @@ import {
   createAgent,
   requireAgencyAdmin,
   setAgentActive,
+  transferProperty,
 } from './agency.ts';
 import { listThreads, getThread, createConversation, REPLY_CHANNELS, reply as sendGuestReply } from './inbox.ts';
 import {
@@ -145,12 +148,25 @@ function resolveFeeBps(input: Record<string, unknown>): number | null | undefine
 async function taskContext(request: FastifyRequest): Promise<{
   portfolioId: string;
   actorId: string;
-  membership: Awaited<ReturnType<typeof findWorkerMembership>>;
+  membership: WorkerMembership | null;
 }> {
   const session = request.session!;
   if (session.user.accountRole === 'cleaner') {
-    const membership = await findWorkerMembership(session.user.id);
-    if (!membership) throw new ForbiddenError('this login has no worker profile');
+    const memberships = await findWorkerMemberships(session.user.id);
+    if (memberships.length === 0) throw new ForbiddenError('this login has no worker profile');
+
+    // A shared cleaner may belong to several workspaces. The task's own
+    // property decides which membership applies — never a guessed first one.
+    const owner = await queryOne<{ portfolio_id: string }>(
+      `select p.portfolio_id
+         from task t join property p on p.id = t.property_id
+        where t.id = $1`,
+      [params(request).id]
+    );
+    const membership = owner
+      ? memberships.find((entry) => entry.portfolioId === owner.portfolio_id)
+      : undefined;
+    if (!membership) throw new ForbiddenError('that job is not in one of your workspaces');
     return { portfolioId: membership.portfolioId, actorId: session.user.id, membership };
   }
   const portfolio = await requirePortfolio(session.user.id);
@@ -938,9 +954,16 @@ export async function registerApi(
         if (session.user.accountRole !== 'cleaner') {
           throw new ForbiddenError('this screen is for field workers');
         }
-        const membership = await findWorkerMembership(session.user.id);
-        if (!membership) throw new ForbiddenError('this login has no worker profile');
-        return { jobs: await listMyJobs(membership), worker: membership.name };
+        const memberships = await findWorkerMemberships(session.user.id);
+        if (memberships.length === 0) throw new ForbiddenError('this login has no worker profile');
+        return {
+          jobs: await listMyJobs(memberships),
+          worker: memberships.map((entry) => entry.name).join(', '),
+          workspaces: memberships.map((entry) => ({
+            name: entry.name,
+            workspace: entry.portfolioName,
+          })),
+        };
       });
 
       api.post('/tasks/:id/photos', async (request) => {
@@ -1067,6 +1090,18 @@ export async function registerApi(
         reply.code(201).send({ member });
       });
 
+      // A shared cleaner may already have a login from another agency.
+      api.post('/team/:id/worker-link', async (request) => {
+        const portfolio = await requirePortfolio(request.session!.user.id);
+        const input = body(request);
+        const member = await linkWorkerAccount({
+          memberId: params(request).id!,
+          portfolioId: portfolio.id,
+          email: String(input.email ?? ''),
+        });
+        return { member };
+      });
+
       // A manager issues a new password for an existing worker login.
       api.post('/team/:id/worker-password', async (request) => {
         const portfolio = await requirePortfolio(request.session!.user.id);
@@ -1131,6 +1166,19 @@ export async function registerApi(
         const agency = await requireAgencyAdmin(request.session!.user.id);
         const agent = await setAgentActive(agency.id, params(request).id!, true);
         return { agent };
+      });
+
+      // A property belongs to the agency, not to the agent who happens to
+      // manage it. Frozen money is never rewritten by this move.
+      api.post('/agency/properties/:id/transfer', async (request) => {
+        const agency = await requireAgencyAdmin(request.session!.user.id);
+        const input = body(request);
+        return transferProperty({
+          agencyId: agency.id,
+          propertyId: params(request).id!,
+          toAgentId: String(input.toAgentId ?? ''),
+          actorId: request.session!.user.id,
+        });
       });
 
       // ---- F-56 – F-61 reviews -----------------------------------------------

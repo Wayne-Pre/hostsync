@@ -12,12 +12,20 @@ import { useToast } from './toast.tsx';
 
 interface Agent {
   id: string;
+  portfolioId: string;
   name: string;
   email: string;
   portfolioName: string;
   properties: number;
   openTasks: number;
   disabled: boolean;
+}
+
+interface AgencyProperty {
+  id: string;
+  name: string;
+  portfolioId: string;
+  agentName: string;
 }
 
 interface Overview {
@@ -31,6 +39,7 @@ interface Overview {
     monthRevenueCents: number;
   };
   agents: Agent[];
+  properties: AgencyProperty[];
 }
 
 const ALPHABET = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -66,6 +75,7 @@ export function AgencyScreen() {
   const [addOpen, setAddOpen] = useState(false);
   const [form, setForm] = useState({ name: '', email: '', password: suggestPassword(), workspace: '' });
   const [credentials, setCredentials] = useState<Credentials | null>(null);
+  const [moving, setMoving] = useState<Record<string, string>>({});
 
   const load = useCallback(async () => {
     try {
@@ -134,6 +144,24 @@ export function AgencyScreen() {
       await load();
     } catch (caught) {
       toast(caught instanceof Error ? caught.message : 'Could not change that agent', 'error');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function moveProperty(property: AgencyProperty) {
+    if (!overview || overview === 'not-admin') return;
+    const toAgentId = moving[property.id];
+    if (!toAgentId) return;
+    setBusy(true);
+    try {
+      await sendJson('POST', `/api/agency/properties/${property.id}/transfer`, { toAgentId });
+      const target = overview.agents.find((agent) => agent.id === toAgentId);
+      toast(`${property.name} moved to ${target?.name ?? 'the agent'}`);
+      setMoving((current) => ({ ...current, [property.id]: '' }));
+      await load();
+    } catch (caught) {
+      toast(caught instanceof Error ? caught.message : 'Could not move that property', 'error');
     } finally {
       setBusy(false);
     }
@@ -310,6 +338,60 @@ export function AgencyScreen() {
         </ul>
         {overview.agents.length === 0 ? (
           <p className="muted">No agents yet. Add one to give them their own workspace.</p>
+        ) : null}
+      </section>
+
+      <section className="panel" aria-labelledby="properties-title">
+        <header className="panel-head">
+          <h2 id="properties-title">Properties</h2>
+          <p>
+            The agency owns the client. Move a property to another agent when they take over —
+            bookings and jobs follow it. Settled money stays where it was billed.
+          </p>
+        </header>
+        <ul className="roster" data-testid="agency-properties">
+          {overview.properties.map((property) => (
+            <li className="roster-row" key={property.id} data-testid="agency-property">
+              <div className="roster-who">
+                <strong>{property.name}</strong>
+                <small>Managed by {property.agentName}</small>
+              </div>
+              <div className="roster-actions">
+                <label className="sr-only" htmlFor={`move-${property.id}`}>
+                  Move {property.name} to
+                </label>
+                <select
+                  id={`move-${property.id}`}
+                  data-testid="move-select"
+                  value={moving[property.id] ?? ''}
+                  onChange={(event) =>
+                    setMoving((current) => ({ ...current, [property.id]: event.target.value }))
+                  }
+                >
+                  <option value="">Move to…</option>
+                  {overview.agents
+                    .filter((agent) => agent.portfolioId !== property.portfolioId)
+                    .map((agent) => (
+                      <option key={agent.id} value={agent.id}>
+                        {agent.name}
+                      </option>
+                    ))}
+                </select>
+                <button
+                  type="button"
+                  className="btn"
+                  data-testid="move-property"
+                  disabled={busy || !moving[property.id]}
+                  onClick={() => void moveProperty(property)}
+                >
+                  Move
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
+        {overview.properties.length === 0 ? (
+          <p className="muted">No properties in any agent workspace yet.</p>
         ) : null}
       </section>
 

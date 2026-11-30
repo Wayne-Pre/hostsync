@@ -19,6 +19,7 @@ interface Job {
   kind: string;
   title: string;
   propertyName: string;
+  workspaceName?: string;
   status: string;
   windowStart: string;
   windowEnd: string;
@@ -271,6 +272,9 @@ export function MyJobs() {
                   </div>
                   <h2>{job.title}</h2>
                   <p className="worker-property">{job.propertyName}</p>
+                  {job.workspaceName ? (
+                    <p className="worker-workspace">{job.workspaceName}</p>
+                  ) : null}
                   <p className="worker-window">{windowText(job)}</p>
 
                   <ul className="worker-checklist">

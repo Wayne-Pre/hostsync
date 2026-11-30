@@ -21,11 +21,13 @@ let workerCookie: string;
 let memberId: string;
 let taskId: string;
 let otherTaskId: string;
+let second: ApiUser;
 
 interface Job {
   id: string;
   title: string;
   assignee: string | null;
+  workspaceName?: string;
   status: string;
   checklist: Array<{ position: number; label: string; done: boolean }>;
 }
@@ -96,6 +98,7 @@ after(async () => {
   await app.close();
   await deleteUser(owner.email).catch(() => {});
   await deleteUser(workerEmail).catch(() => {});
+  if (second) await deleteUser(second.email).catch(() => {});
   await closePool();
 });
 
@@ -257,4 +260,111 @@ test('pausing a person switches their login off, and resuming restores it', asyn
     payload: { email: workerEmail, password: 'Replaced123!' },
   });
   assert.equal(back.statusCode, 200, back.body);
+});
+
+test('a shared cleaner works for two agencies with one login', async () => {
+  const login = await app.inject({
+    method: 'POST',
+    url: '/auth/login',
+    payload: { email: workerEmail, password: 'Replaced123!' },
+  });
+  assert.equal(login.statusCode, 200, login.body);
+  const cookie = `hs_session=${login.cookies.find((entry) => entry.name === 'hs_session')?.value}`;
+
+  second = await signUp(app, mailer, 'SECOND AGENCY');
+  const property = await createProperty(app, second, { name: 'Second Agency House' });
+
+  const member = await app.inject({
+    method: 'POST',
+    url: '/api/team',
+    headers: { cookie: second.cookie },
+    payload: { name: 'Otieno Kefa', role: 'cleaner', phone: '+254700000999' },
+  });
+  assert.equal(member.statusCode, 201, member.body);
+  const memberId2 = (member.json() as { member: { id: string } }).member.id;
+
+  const linked = await app.inject({
+    method: 'POST',
+    url: `/api/team/${memberId2}/worker-link`,
+    headers: { cookie: second.cookie },
+    payload: { email: workerEmail },
+  });
+  assert.equal(linked.statusCode, 200, linked.body);
+  assert.equal((linked.json() as { member: { hasAccount: boolean } }).member.hasAccount, true);
+
+  const created = await app.inject({
+    method: 'POST',
+    url: '/api/tasks',
+    headers: { cookie: second.cookie },
+    payload: {
+      propertyId: property.id,
+      kind: 'turnover',
+      title: 'Second agency job',
+      date: addDays(todayUTC(), 3),
+      assignee: 'Otieno Kefa',
+    },
+  });
+  assert.equal(created.statusCode, 201, created.body);
+  const secondTaskId = (created.json() as { task: { id: string } }).task.id;
+
+  const jobs = await app.inject({ method: 'GET', url: '/api/my-jobs', headers: { cookie } });
+  assert.equal(jobs.statusCode, 200, jobs.body);
+  const body = jobs.json() as {
+    worker: string;
+    workspaces: Array<{ name: string; workspace: string }>;
+    jobs: { columns: Array<{ tasks: Job[] }> };
+  };
+  const all = body.jobs.columns.flatMap((column) => column.tasks);
+  assert.ok(all.some((job) => job.title === 'Clean after checkout'), 'first agency job');
+  assert.ok(all.some((job) => job.title === 'Second agency job'), 'second agency job');
+  assert.equal(body.workspaces.length, 2, 'one login, two rosters');
+  assert.equal(
+    all.find((job) => job.title === 'Second agency job')?.workspaceName,
+    'SECOND AGENCY'
+  );
+
+  const started = await app.inject({
+    method: 'POST',
+    url: `/api/tasks/${secondTaskId}/start`,
+    headers: { cookie },
+  });
+  assert.equal(started.statusCode, 200, started.body);
+
+  const other = await app.inject({
+    method: 'POST',
+    url: '/api/tasks',
+    headers: { cookie: second.cookie },
+    payload: {
+      propertyId: property.id,
+      kind: 'turnover',
+      title: 'Not theirs in the second agency',
+      date: addDays(todayUTC(), 4),
+    },
+  });
+  const otherId = (other.json() as { task: { id: string } }).task.id;
+  const refused = await app.inject({
+    method: 'POST',
+    url: `/api/tasks/${otherId}/start`,
+    headers: { cookie },
+  });
+  assert.equal(refused.statusCode, 403, 'not assigned to them in that workspace');
+
+  const pausedThere = await app.inject({
+    method: 'POST',
+    url: `/api/team/${memberId2}/pause`,
+    headers: { cookie: second.cookie },
+  });
+  assert.equal(pausedThere.statusCode, 200, pausedThere.body);
+  const stillWorks = await app.inject({ method: 'GET', url: '/api/my-jobs', headers: { cookie } });
+  assert.equal(stillWorks.statusCode, 200, 'pausing one roster does not kill the shared login');
+  const afterPause = (stillWorks.json() as { jobs: { columns: Array<{ tasks: Job[] }> } }).jobs.columns
+    .flatMap((column) => column.tasks);
+  assert.ok(!afterPause.some((job) => job.id === secondTaskId), 'that agency’s jobs disappear');
+  assert.ok(afterPause.some((job) => job.id === taskId), 'the other agency’s jobs remain');
+
+  await app.inject({
+    method: 'POST',
+    url: `/api/team/${memberId2}/resume`,
+    headers: { cookie: second.cookie },
+  });
 });

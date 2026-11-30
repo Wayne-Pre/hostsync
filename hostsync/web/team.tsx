@@ -84,6 +84,8 @@ export function TeamScreen() {
   const [accessMode, setAccessMode] = useState<'create' | 'reset'>('create');
   const [accessForm, setAccessForm] = useState({ email: '', password: '' });
   const [credentials, setCredentials] = useState<Credentials | null>(null);
+  const [linkMember, setLinkMember] = useState<Member | null>(null);
+  const [linkEmail, setLinkEmail] = useState('');
 
   const load = useCallback(async () => {
     try {
@@ -150,6 +152,22 @@ export function TeamScreen() {
       toast(accessMode === 'create' ? 'Phone login created' : 'Password changed');
     } catch (caught) {
       toast(caught instanceof Error ? caught.message : 'Could not save those details', 'error');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function linkExisting(event: FormEvent) {
+    event.preventDefault();
+    if (!linkMember) return;
+    setBusy(true);
+    try {
+      await sendJson('POST', `/api/team/${linkMember.id}/worker-link`, { email: linkEmail });
+      toast(`${linkMember.name} now has access here too`);
+      setLinkMember(null);
+      await load();
+    } catch (caught) {
+      toast(caught instanceof Error ? caught.message : 'Could not link that login', 'error');
     } finally {
       setBusy(false);
     }
@@ -281,15 +299,29 @@ export function TeamScreen() {
                     New password
                   </button>
                 ) : (
-                  <button
-                    type="button"
-                    className="btn btn-primary"
-                    data-testid="give-access"
-                    disabled={busy}
-                    onClick={() => openAccess(member, 'create')}
-                  >
-                    Give access
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      className="btn btn-primary"
+                      data-testid="give-access"
+                      disabled={busy}
+                      onClick={() => openAccess(member, 'create')}
+                    >
+                      Give access
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-ghost"
+                      data-testid="link-login"
+                      disabled={busy}
+                      onClick={() => {
+                        setLinkMember(member);
+                        setLinkEmail('');
+                      }}
+                    >
+                      Link login
+                    </button>
+                  </>
                 )}
                 <button
                   type="button"
@@ -306,6 +338,48 @@ export function TeamScreen() {
         </ul>
         {members.length === 0 ? <p className="muted">Nobody on the roster yet.</p> : null}
       </section>
+
+      {linkMember ? (
+        <>
+          <div className="sheet-overlay" onClick={() => setLinkMember(null)} />
+          <div className="dialog-card" role="dialog" aria-modal="true" aria-labelledby="link-title">
+            <div className="dialog-head">
+              <h2 className="dialog-title" id="link-title">
+                Link {linkMember.name}'s login
+              </h2>
+              <button type="button" className="btn btn-ghost" aria-label="Close" onClick={() => setLinkMember(null)}>
+                ✕
+              </button>
+            </div>
+            <form className="dialog-form" onSubmit={(event) => void linkExisting(event)}>
+              <p className="muted">
+                If this cleaner already signs in at another agency, link that login here instead of
+                creating a second one.
+              </p>
+              <div className="field">
+                <label htmlFor="link-email">Their existing email</label>
+                <input
+                  id="link-email"
+                  data-testid="link-email"
+                  type="email"
+                  required
+                  autoComplete="off"
+                  value={linkEmail}
+                  onChange={(event) => setLinkEmail(event.target.value)}
+                />
+              </div>
+              <div className="dialog-actions">
+                <button type="submit" className="btn btn-primary" disabled={busy}>
+                  Link login
+                </button>
+                <button type="button" className="btn" onClick={() => setLinkMember(null)}>
+                  Cancel
+                </button>
+              </div>
+            </form>
+          </div>
+        </>
+      ) : null}
 
       {credentials ? (
         <>

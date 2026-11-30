@@ -136,6 +136,6 @@ Deliberate decisions:
 | Part | State |
 |---|---|
 | 1 — schema, core, API | **Done** — gate 181/181, 0 fail |
-| 2 — agency screen | not started |
-| 3 — transfer, shared cleaners | not started |
+| 2 — agency screen | **Done** — targeted 3/3; full gate 183/184 (the one failure, T-38, passed standalone after a harness restart) |
+| 3 — transfer, shared cleaners | **Done** — full gate 187/187, 0 fail |
 | 4 — demo, docs, deploy | not started |

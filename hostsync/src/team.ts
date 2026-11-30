@@ -141,20 +141,36 @@ export async function addMember(input: AddMemberInput): Promise<TeamMember> {
   return mapMember(row);
 }
 
-/** The roster row tied to a cleaner login: its name is the task assignee. */
+/** A roster row tied to a cleaner login: its name is the task assignee. */
 export interface WorkerMembership {
   portfolioId: string;
   name: string;
+  portfolioName: string;
+}
+
+/**
+ * A shared cleaner can be on several agencies' rosters. Only active
+ * memberships count: pausing somebody removes that workspace's jobs.
+ */
+export async function findWorkerMemberships(
+  userId: string
+): Promise<WorkerMembership[]> {
+  return query<WorkerMembership>(
+    `select tm.portfolio_id as "portfolioId", tm.name,
+            p.name as "portfolioName"
+       from team_member tm
+       join portfolio p on p.id = tm.portfolio_id
+      where tm.user_id = $1 and tm.active
+      order by p.created_at`,
+    [userId]
+  );
 }
 
 export async function findWorkerMembership(
   userId: string
 ): Promise<WorkerMembership | null> {
-  return queryOne<WorkerMembership>(
-    `select portfolio_id as "portfolioId", name
-       from team_member where user_id = $1`,
-    [userId]
-  );
+  const memberships = await findWorkerMemberships(userId);
+  return memberships[0] ?? null;
 }
 
 /** Give an existing roster member their own login for the field screen. */
@@ -206,6 +222,38 @@ export async function createWorkerAccount(input: {
   return member;
 }
 
+/** Link an existing field login to this roster — a cleaner can work for several agencies. */
+export async function linkWorkerAccount(input: {
+  memberId: string;
+  portfolioId: string;
+  email: string;
+}): Promise<TeamMember> {
+  const email = normalizeEmail(input.email);
+  const user = await queryOne<{ id: string; account_role: string }>(
+    'select id, account_role from app_user where lower(email) = lower($1)',
+    [email]
+  );
+  if (!user || user.account_role !== 'cleaner') {
+    throw new ValidationError('no cleaner login has that email', 'email');
+  }
+
+  const updated = await queryOne<{ id: string }>(
+    `update team_member
+        set user_id = $2, updated_at = now()
+      where id = $1 and portfolio_id = $3
+      returning id`,
+    [input.memberId, user.id, input.portfolioId]
+  );
+  if (!updated) throw new NotFoundError('team member');
+
+  // They are on an active roster again, so their phone login works again.
+  await query('update app_user set disabled = false where id = $1', [user.id]);
+
+  const member = await loadMember(input.memberId);
+  if (!member) throw new NotFoundError('team member');
+  return member;
+}
+
 /** A manager issues a new password; every old session for that worker dies. */
 export async function resetWorkerPassword(input: {
   memberId: string;
@@ -248,11 +296,16 @@ export async function setMemberActive(
   );
   if (!row) throw new NotFoundError('team member');
 
-  // Pausing a person also switches their login off: an off-roster worker must
-  // not be able to keep signing in to see jobs.
+  // Pausing switches the login off only when this was their last active
+  // roster. A shared cleaner paused at one agency still works for the others.
   if (row.user_id) {
-    await query('update app_user set disabled = $2 where id = $1', [row.user_id, !active]);
-    if (!active) await revokeAllSessions(row.user_id);
+    const remaining = await queryOne<{ count: number }>(
+      'select count(*)::int as count from team_member where user_id = $1 and active',
+      [row.user_id]
+    );
+    const stillWorking = (remaining?.count ?? 0) > 0;
+    await query('update app_user set disabled = $2 where id = $1', [row.user_id, !stillWorking]);
+    if (!stillWorking) await revokeAllSessions(row.user_id);
   }
 
   const member = await loadMember(memberId);

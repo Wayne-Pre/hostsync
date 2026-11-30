@@ -141,6 +141,8 @@ export interface TaskCard {
   checklistTotal: number;
   blocked: boolean;
   dueToday: boolean;
+  /** Set only on a shared cleaner's merged board: which agency owns the job. */
+  workspaceName?: string;
 }
 
 export interface BoardCounters {
