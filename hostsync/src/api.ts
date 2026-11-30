@@ -1178,6 +1178,7 @@ export async function registerApi(
           propertyId: params(request).id!,
           toAgentId: String(input.toAgentId ?? ''),
           actorId: request.session!.user.id,
+          confirm: input.confirm === true,
         });
       });
 

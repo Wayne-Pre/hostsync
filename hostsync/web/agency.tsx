@@ -26,6 +26,7 @@ interface AgencyProperty {
   name: string;
   portfolioId: string;
   agentName: string;
+  frozenStatements: number;
 }
 
 interface Overview {
@@ -76,6 +77,7 @@ export function AgencyScreen() {
   const [form, setForm] = useState({ name: '', email: '', password: suggestPassword(), workspace: '' });
   const [credentials, setCredentials] = useState<Credentials | null>(null);
   const [moving, setMoving] = useState<Record<string, string>>({});
+  const [confirmMove, setConfirmMove] = useState<AgencyProperty | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -149,15 +151,19 @@ export function AgencyScreen() {
     }
   }
 
-  async function moveProperty(property: AgencyProperty) {
+  async function moveProperty(property: AgencyProperty, confirmed = false) {
     if (!overview || overview === 'not-admin') return;
     const toAgentId = moving[property.id];
     if (!toAgentId) return;
     setBusy(true);
     try {
-      await sendJson('POST', `/api/agency/properties/${property.id}/transfer`, { toAgentId });
+      await sendJson('POST', `/api/agency/properties/${property.id}/transfer`, {
+        toAgentId,
+        confirm: confirmed,
+      });
       const target = overview.agents.find((agent) => agent.id === toAgentId);
       toast(`${property.name} moved to ${target?.name ?? 'the agent'}`);
+      setConfirmMove(null);
       setMoving((current) => ({ ...current, [property.id]: '' }));
       await load();
     } catch (caught) {
@@ -355,6 +361,12 @@ export function AgencyScreen() {
               <div className="roster-who">
                 <strong>{property.name}</strong>
                 <small>Managed by {property.agentName}</small>
+                {property.frozenStatements > 0 ? (
+                  <span className="access-badge" data-testid="frozen-warning">
+                    {property.frozenStatements} settled statement
+                    {property.frozenStatements === 1 ? '' : 's'} — history stays with {property.agentName}
+                  </span>
+                ) : null}
               </div>
               <div className="roster-actions">
                 <label className="sr-only" htmlFor={`move-${property.id}`}>
@@ -382,7 +394,10 @@ export function AgencyScreen() {
                   className="btn"
                   data-testid="move-property"
                   disabled={busy || !moving[property.id]}
-                  onClick={() => void moveProperty(property)}
+                  onClick={() => {
+                    if (property.frozenStatements > 0) setConfirmMove(property);
+                    else void moveProperty(property);
+                  }}
                 >
                   Move
                 </button>
@@ -394,6 +409,44 @@ export function AgencyScreen() {
           <p className="muted">No properties in any agent workspace yet.</p>
         ) : null}
       </section>
+
+      {confirmMove ? (
+        <>
+          <div className="sheet-overlay" onClick={() => setConfirmMove(null)} />
+          <div className="dialog-card" role="dialog" aria-modal="true" aria-labelledby="confirm-move-title" data-testid="confirm-move">
+            <div className="dialog-head">
+              <h2 className="dialog-title" id="confirm-move-title">
+                Move {confirmMove.name} anyway?
+              </h2>
+              <button type="button" className="btn btn-ghost" aria-label="Close" onClick={() => setConfirmMove(null)}>
+                ✕
+              </button>
+            </div>
+            <div className="dialog-form">
+              <p className="muted">
+                This property has {confirmMove.frozenStatements} settled statement
+                {confirmMove.frozenStatements === 1 ? '' : 's'}. The property and its jobs will move,
+                but the ledger and statements stay in {confirmMove.agentName}'s workspace. No
+                settled number is changed. This decision is recorded in the agency audit trail.
+              </p>
+              <div className="dialog-actions">
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  data-testid="confirm-move-anyway"
+                  disabled={busy}
+                  onClick={() => void moveProperty(confirmMove, true)}
+                >
+                  Move with history retained
+                </button>
+                <button type="button" className="btn" onClick={() => setConfirmMove(null)}>
+                  Cancel
+                </button>
+              </div>
+            </div>
+          </div>
+        </>
+      ) : null}
 
       {credentials ? (
         <>

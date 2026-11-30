@@ -248,11 +248,15 @@ test('the admin sees every property and can move one to another agent', async ()
   assert.equal(newAgent.statusCode, 200, 'the new agent gains it');
 });
 
-test('a settled statement freezes a property, and outsiders cannot be targets', async () => {
+test('a settled statement needs confirmation and leaves its money history untouched', async () => {
   const overview = (
     await app.inject({ method: 'GET', url: '/api/agency', headers: { cookie: admin.cookie } })
   ).json() as Overview;
   const property = overview.properties[0]!;
+  const targetId = property.portfolioId === overview.agents.find((entry) => entry.id === agentAId)?.portfolioId
+    ? agentBId
+    : agentAId;
+  const targetName = targetId === agentAId ? 'Brian Omondi' : 'Grace Wanjiku';
   const grace = overview.agents.find((entry) => entry.id === agentBId)!;
 
   const refused = await post(`/api/agency/properties/${property.id}/transfer`, admin.cookie, {
@@ -266,9 +270,34 @@ test('a settled statement freezes a property, and outsiders cannot be targets', 
     [grace.portfolioId, property.id]
   );
 
+  const before = await query<{ portfolio_id: string; gross_cents: number }>(
+    'select portfolio_id, gross_cents from statement where property_id = $1 and status = $2',
+    [property.id, 'approved']
+  );
+  assert.equal(before.length, 1, 'the frozen statement exists');
+
   const blocked = await post(`/api/agency/properties/${property.id}/transfer`, admin.cookie, {
-    toAgentId: agentAId,
+    toAgentId: targetId,
   });
   assert.equal(blocked.statusCode, 409, blocked.body);
-  assert.match(blocked.json().message, /settled statement/i);
+  assert.match(blocked.json().message, /confirm/i);
+
+  const moved = await post(`/api/agency/properties/${property.id}/transfer`, admin.cookie, {
+    toAgentId: targetId,
+    confirm: true,
+  });
+  assert.equal(moved.statusCode, 200, moved.body);
+  assert.equal((moved.json() as { historyRetained: boolean }).historyRetained, true);
+
+  const after = await query<{ portfolio_id: string; gross_cents: number }>(
+    'select portfolio_id, gross_cents from statement where property_id = $1 and status = $2',
+    [property.id, 'approved']
+  );
+  assert.equal(after[0]?.portfolio_id, before[0]?.portfolio_id, 'the settled statement did not move');
+  assert.equal(after[0]?.gross_cents, before[0]?.gross_cents, 'its numbers did not change');
+
+  const listing = await (
+    await app.inject({ method: 'GET', url: '/api/agency', headers: { cookie: admin.cookie } })
+  ).json() as Overview;
+  assert.equal(listing.properties.find((entry) => entry.id === property.id)?.agentName, targetName);
 });

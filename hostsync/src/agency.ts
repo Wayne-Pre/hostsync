@@ -46,6 +46,8 @@ export interface AgencyProperty {
   name: string;
   portfolioId: string;
   agentName: string;
+  /** Settled statements whose history must stay with the original agent. */
+  frozenStatements: number;
 }
 
 export interface AgencyOverview {
@@ -342,9 +344,12 @@ export async function agencyOverview(agencyId: string): Promise<AgencyOverview> 
     name: string;
     portfolio_id: string;
     agent_name: string;
+    frozen_statements: number;
   }>(
     `select p.id, p.name, p.portfolio_id,
-            coalesce(nullif(btrim(u.display_name), ''), split_part(u.email, '@', 1)) as agent_name
+            coalesce(nullif(btrim(u.display_name), ''), split_part(u.email, '@', 1)) as agent_name,
+            (select count(*)::int from statement s
+              where s.property_id = p.id and s.status in ('approved', 'paid')) as frozen_statements
        from property p
        join portfolio pf on pf.id = p.portfolio_id
        join app_user u on u.id = pf.owner_id
@@ -370,36 +375,43 @@ export async function agencyOverview(agencyId: string): Promise<AgencyOverview> 
       name: row.name,
       portfolioId: row.portfolio_id,
       agentName: row.agent_name,
+      frozenStatements: Number(row.frozen_statements),
     })),
   };
 }
 
 /**
  * Move a property to another agent in the same agency. Bookings, tasks,
- * accounts, fee rules and photos follow the property through its id; the
- * ledger rows and draft statements carry portfolio_id too and move as well.
- * An approved or paid statement is frozen, so a property with settled money
- * cannot be rewritten — the admin must resolve that period first.
+ * accounts, fee rules and photos follow the property through its id.
+ *
+ * Settled money is never rewritten. If the property has an approved or paid
+ * statement, the admin must confirm explicitly: the property moves, but its
+ * ledger rows and statements stay in the original workspace, and the transfer
+ * records that fact immutably. Without settled statements, the forward-looking
+ * ledger and draft statements move with it.
  */
 export async function transferProperty(input: {
   agencyId: string;
   propertyId: string;
   toAgentId: string;
   actorId: string;
-}): Promise<{ propertyId: string; fromAgentId: string; toAgentId: string }> {
+  confirm?: boolean;
+}): Promise<{ propertyId: string; fromAgentId: string; toAgentId: string; historyRetained: boolean }> {
   const frozen = await queryOne<{ count: number }>(
     `select count(*)::int as count from statement
       where property_id = $1 and status in ('approved', 'paid')`,
     [input.propertyId]
   );
-  if ((frozen?.count ?? 0) > 0) {
+  const frozenStatements = frozen?.count ?? 0;
+  const historyRetained = frozenStatements > 0;
+  if (historyRetained && input.confirm !== true) {
     throw new ConflictError(
-      'this property has a settled statement — its money history cannot be moved'
+      'this property has settled statements — confirm to move it while its money history stays with the current agent'
     );
   }
 
-  const source = await queryOne<{ owner_id: string; name: string }>(
-    `select u.owner_id, p.name
+  const source = await queryOne<{ owner_id: string; portfolio_id: string; name: string }>(
+    `select u.owner_id, u.id as portfolio_id, p.name
        from (
          select pf.id, pf.owner_id
            from portfolio pf
@@ -432,15 +444,17 @@ export async function transferProperty(input: {
       'update property set portfolio_id = $2, updated_at = now() where id = $1',
       [input.propertyId, target.portfolio_id]
     );
-    await client.query(
-      'update transaction set portfolio_id = $2 where property_id = $1',
-      [input.propertyId, target.portfolio_id]
-    );
-    await client.query(
-      `update statement set portfolio_id = $2
-        where property_id = $1 and status = 'draft'`,
-      [input.propertyId, target.portfolio_id]
-    );
+    if (!historyRetained) {
+      await client.query(
+        'update transaction set portfolio_id = $2 where property_id = $1',
+        [input.propertyId, target.portfolio_id]
+      );
+      await client.query(
+        `update statement set portfolio_id = $2
+          where property_id = $1 and status = 'draft'`,
+        [input.propertyId, target.portfolio_id]
+      );
+    }
     await client.query(
       `insert into agency_event (agency_id, actor_id, action, detail)
        values ($1, $2, 'property_transferred', $3::jsonb)`,
@@ -452,6 +466,10 @@ export async function transferProperty(input: {
           name: source.name,
           fromAgentId: source.owner_id,
           toAgentId: target.id,
+          fromPortfolioId: source.portfolio_id,
+          toPortfolioId: target.portfolio_id,
+          frozenStatements,
+          historyRetained,
         }),
       ]
     );
@@ -461,5 +479,6 @@ export async function transferProperty(input: {
     propertyId: input.propertyId,
     fromAgentId: source.owner_id,
     toAgentId: target.id,
+    historyRetained,
   };
 }
