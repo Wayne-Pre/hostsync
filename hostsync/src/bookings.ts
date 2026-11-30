@@ -311,7 +311,7 @@ export async function getBooking(id: string): Promise<Booking> {
  * Confirmation is where exclusivity is enforced for imported stays.
  * The UPDATE below is what the exclusion constraint actually checks.
  */
-export async function confirmBooking(id: string): Promise<Booking> {
+export async function confirmBooking(id: string, actorId: string | null = null): Promise<Booking> {
   try {
     return await withTransaction(async (client) => {
       const { rows } = await client.query<BookingRow>(
@@ -330,10 +330,10 @@ export async function confirmBooking(id: string): Promise<Booking> {
 
       const updated = await client.query<BookingRow>(
         `update booking
-            set status = 'confirmed', version = version + 1
+            set status = 'confirmed', version = version + 1, confirmed_by = $2::uuid
           where id = $1
           returning ${COLUMNS}`,
-        [id]
+        [id, actorId]
       );
       const row = updated.rows[0];
       if (!row) throw new NotFoundError('booking');
@@ -360,15 +360,15 @@ export async function confirmBooking(id: string): Promise<Booking> {
   }
 }
 
-export async function cancelBooking(id: string): Promise<Booking> {
+export async function cancelBooking(id: string, actorId: string | null = null): Promise<Booking> {
   const booking = await withTransaction(async (client) => {
     const updated = await client.query<BookingRow>(
       `update booking
-        set status = 'cancelled', version = version + 1
+        set status = 'cancelled', version = version + 1, cancelled_by = $2::uuid
       where id = $1
         and status in ('pending', 'confirmed')
       returning ${COLUMNS}`,
-      [id]
+      [id, actorId]
     );
     const row = updated.rows[0];
     if (!row) return null;

@@ -1266,6 +1266,7 @@ export async function registerApi(
           amountCents: Number(input.amountCents ?? 0),
           description: String(input.description ?? ''),
           paidTo: typeof input.paidTo === 'string' ? input.paidTo : null,
+          actorId: request.session!.user.id,
         });
         reply.code(201).send({ transaction });
       });
@@ -1320,7 +1321,8 @@ export async function registerApi(
         return setBookingPayment(
           portfolio.id,
           params(request).id!,
-          String(input.paymentStatus ?? '')
+          String(input.paymentStatus ?? ''),
+          request.session!.user.id
         );
       });
 
@@ -1573,13 +1575,13 @@ export async function registerApi(
       api.post('/bookings/:id/confirm', async (request) => {
         const portfolio = await requirePortfolio(request.session!.user.id);
         await bookingInPortfolio(params(request).id!, portfolio.id);
-        return { booking: await confirmBooking(params(request).id!) };
+        return { booking: await confirmBooking(params(request).id!, request.session!.user.id) };
       });
 
       api.post('/bookings/:id/cancel', async (request) => {
         const portfolio = await requirePortfolio(request.session!.user.id);
         await bookingInPortfolio(params(request).id!, portfolio.id);
-        return { booking: await cancelBooking(params(request).id!) };
+        return { booking: await cancelBooking(params(request).id!, request.session!.user.id) };
       });
 
       // ---- F-40 sync health header -------------------------------------------

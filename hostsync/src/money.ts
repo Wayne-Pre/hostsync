@@ -55,6 +55,8 @@ export interface TransactionRow {
   propertyName: string | null;
   accountLabel: string | null;
   bookingId: string | null;
+  /** The person who posted this ledger row, when one is known. */
+  by: string | null;
 }
 
 interface TxRow {
@@ -69,6 +71,7 @@ interface TxRow {
   property_name: string | null;
   account_label: string | null;
   booking_id: string | null;
+  by_name: string | null;
 }
 
 function mapTransaction(row: TxRow): TransactionRow {
@@ -88,15 +91,18 @@ function mapTransaction(row: TxRow): TransactionRow {
     propertyName: row.property_name,
     accountLabel: row.account_label,
     bookingId: row.booking_id,
+    by: row.by_name,
   };
 }
 
 const TX_SELECT = `
   select t.id, t.kind, t.category, t.amount_cents, t.description, t.occurred_on, t.posted,
-         t.property_id, p.name as property_name, t.booking_id, a.label as account_label
+         t.property_id, p.name as property_name, t.booking_id, a.label as account_label,
+         coalesce(nullif(btrim(u.display_name), ''), split_part(u.email, '@', 1)) as by_name
     from transaction t
     left join property p on p.id = t.property_id
     left join property_account a on a.property_id = t.property_id
+    left join app_user u on u.id = t.created_by
 `;
 
 /* --------------------------------------------------------- booking credits -- */
@@ -110,6 +116,7 @@ interface BookingMoney {
   paymentStatus: string;
   checkIn: string;
   status: string;
+  actorId: string | null;
 }
 
 /**
@@ -156,9 +163,9 @@ export async function syncBookingCredit(
   const inserted = await client.query<{ id: string }>(
     `insert into transaction (
        portfolio_id, property_id, booking_id, account_id, kind, category,
-       amount_cents, description, posted, occurred_on, reversal_of
+       amount_cents, description, posted, occurred_on, reversal_of, created_by
      )
-     select p.portfolio_id, p.id, $1, p.id, $2, 'booking_revenue', $3, $4, true, $5::date, $6::uuid
+     select p.portfolio_id, p.id, $1, p.id, $2, 'booking_revenue', $3, $4, true, $5::date, $6::uuid, $8::uuid
        from property p
       where p.id = $7
      returning id`,
@@ -172,6 +179,7 @@ export async function syncBookingCredit(
       booking.checkIn,
       reversalOf,
       booking.propertyId,
+      booking.actorId,
     ]
   );
   if (!inserted.rows[0]) return;
@@ -190,7 +198,8 @@ export async function syncBookingCredit(
 export async function setBookingPayment(
   portfolioId: string,
   bookingId: string,
-  paymentStatus: string
+  paymentStatus: string,
+  actorId: string | null = null
 ): Promise<{ id: string; paymentStatus: string }> {
   if (!['paid', 'unpaid', 'partial'].includes(paymentStatus)) {
     throw new ValidationError('payment status must be paid, unpaid or partial', 'paymentStatus');
@@ -231,6 +240,7 @@ export async function setBookingPayment(
       paymentStatus,
       checkIn: booking.check_in,
       status: booking.status,
+      actorId,
     });
 
     return { id: booking.id, paymentStatus };
@@ -348,6 +358,7 @@ export interface RecordExpenseInput {
   amountCents: number;
   description: string;
   paidTo: string | null;
+  actorId?: string | null;
 }
 
 /** F-67 — an expense charges the property's own account. */
@@ -376,9 +387,9 @@ export async function recordExpense(input: RecordExpenseInput): Promise<Transact
     const inserted = await client.query<{ id: string }>(
       `insert into transaction (
          portfolio_id, property_id, account_id, kind, category,
-         amount_cents, description, posted, occurred_on
+         amount_cents, description, posted, occurred_on, created_by
        )
-       values ($1, $2, $2, 'debit', $3, -(($4)::bigint), $5, true, $6::date)
+       values ($1, $2, $2, 'debit', $3, -(($4)::bigint), $5, true, $6::date, $7::uuid)
        returning id`,
       [
         input.portfolioId,
@@ -387,6 +398,7 @@ export async function recordExpense(input: RecordExpenseInput): Promise<Transact
         amount,
         input.paidTo ? `${description} — paid to ${input.paidTo}` : description,
         input.date,
+        input.actorId ?? null,
       ]
     );
     const row = inserted.rows[0];
@@ -519,6 +531,8 @@ export interface StatementRow {
   paidAt: string | null;
   approvedBy: string | null;
   paidBy: string | null;
+  approvedByName: string | null;
+  paidByName: string | null;
 }
 
 interface StatementDbRow {
@@ -538,6 +552,8 @@ interface StatementDbRow {
   paid_at: Date | null;
   approved_by: string | null;
   paid_by: string | null;
+  approved_by_name: string | null;
+  paid_by_name: string | null;
 }
 
 function mapStatement(row: StatementDbRow): StatementRow {
@@ -558,6 +574,8 @@ function mapStatement(row: StatementDbRow): StatementRow {
     paidAt: row.paid_at ? row.paid_at.toISOString() : null,
     approvedBy: row.approved_by,
     paidBy: row.paid_by,
+    approvedByName: row.approved_by_name ?? null,
+    paidByName: row.paid_by_name ?? null,
   };
 }
 
@@ -565,8 +583,12 @@ const STATEMENT_SELECT = `
   select s.id, s.property_id, p.name as property_name, s.owner_name,
          s.period_start, s.period_end, s.gross_cents, s.expenses_cents,
          s.fee_bps, s.fee_cents, s.net_cents, s.status, s.approved_at, s.paid_at,
-         s.approved_by, s.paid_by
+         s.approved_by, s.paid_by,
+         coalesce(nullif(btrim(approver.display_name), ''), split_part(approver.email, '@', 1)) as approved_by_name,
+         coalesce(nullif(btrim(payer.display_name), ''), split_part(payer.email, '@', 1)) as paid_by_name
     from statement s join property p on p.id = s.property_id
+    left join app_user approver on approver.id = s.approved_by
+    left join app_user payer on payer.id = s.paid_by
 `;
 
 /** F-70 — the property's own fee, or the portfolio's default when it has none. */

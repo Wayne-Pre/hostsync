@@ -30,6 +30,7 @@ interface Transaction {
   posted: boolean;
   propertyName: string | null;
   accountLabel: string | null;
+  by?: string | null;
 }
 
 interface Account {
@@ -364,7 +365,10 @@ export function Financials() {
             {transactions.map((entry) => (
               <tr key={entry.id} data-kind={entry.kind}>
                 <td>{entry.occurredOn}</td>
-                <td>{entry.description}</td>
+                <td>
+                  {entry.description}
+                  {entry.by ? <small className="cell-note">Recorded by {entry.by}</small> : null}
+                </td>
                 <td>{entry.categoryLabel}</td>
                 <td>{entry.propertyName ?? '—'}</td>
                 <td>{entry.accountLabel ?? '—'}</td>

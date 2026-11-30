@@ -24,6 +24,8 @@ interface Statement {
   feeCents: number;
   netCents: number;
   status: 'draft' | 'approved' | 'paid';
+  approvedByName?: string | null;
+  paidByName?: string | null;
 }
 
 interface Preview {
@@ -296,6 +298,11 @@ export function Payouts() {
                     <span className={`status status-${statement.status}`}>
                       {STATUS_LABEL[statement.status]}
                     </span>
+                    {statement.status === 'paid' && statement.paidByName ? (
+                      <small className="cell-note">Paid by {statement.paidByName}</small>
+                    ) : statement.status === 'approved' && statement.approvedByName ? (
+                      <small className="cell-note">Approved by {statement.approvedByName}</small>
+                    ) : null}
                   </td>
                   <td>
                     <button
