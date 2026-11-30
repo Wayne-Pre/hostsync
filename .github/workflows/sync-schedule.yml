@@ -1,0 +1,21 @@
+name: calendar-sync
+
+# The app's own timer only runs while the free instance is awake. A free
+# GitHub-hosted runner wakes it every 30 minutes and triggers one idempotent
+# pass through the whole portfolio, so 200 properties keep current without a
+# paid scheduler or an always-on plan.
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger calendar sync
+        run: |
+          curl --fail --silent --show-error --retry 3 --retry-delay 5 --max-time 90 \
+            -X POST \
+            -H "x-cron-secret: ${{ secrets.CRON_SECRET }}" \
+            https://hostsync.smartedge.agency/api/cron/sync

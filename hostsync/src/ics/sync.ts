@@ -31,6 +31,8 @@ export interface SyncOutcome {
 export interface SyncOptions {
   fetchImpl?: FetchLike;
   timeoutMs?: number;
+  /** Feeds are fetched in bounded parallel batches; 8 is the default. */
+  concurrency?: number;
 }
 
 interface FeedRow {
@@ -50,6 +52,29 @@ interface PropertyPricing {
 }
 
 const DEFAULT_TIMEOUT_MS = 15_000;
+
+/** Run promises with a fixed number of workers, preserving input order. */
+async function mapWithConcurrency<T, R>(
+  items: readonly T[],
+  limit: number,
+  run: (item: T) => Promise<R>
+): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let next = 0;
+  const workers = Array.from({ length: Math.min(Math.max(1, limit), items.length || 1) }, async () => {
+    for (;;) {
+      const index = next++;
+      if (index >= items.length) return;
+      results[index] = await run(items[index]!);
+    }
+  });
+  await Promise.all(workers);
+  return results;
+}
+
+function concurrencyOf(options: SyncOptions): number {
+  return Math.max(1, Math.min(32, Math.floor(options.concurrency ?? 8)));
+}
 
 async function loadFeed(feedId: string): Promise<FeedRow> {
   const row = await queryOne<FeedRow>(
@@ -316,9 +341,9 @@ export async function syncPropertyFeeds(
     'select id from calendar_feed where property_id = $1 order by created_at',
     [propertyId]
   );
-  const results: SyncOutcome[] = [];
-  for (const feed of feeds) results.push(await syncFeed(feed.id, options));
-  return results;
+  return mapWithConcurrency(feeds, concurrencyOf(options), (feed) =>
+    syncFeed(feed.id, options)
+  );
 }
 
 export async function syncPortfolioFeeds(
@@ -332,23 +357,29 @@ export async function syncPortfolioFeeds(
       order by f.created_at`,
     [portfolioId]
   );
-  const results: SyncOutcome[] = [];
-  for (const feed of feeds) results.push(await syncFeed(feed.id, options));
-  return results;
+  return mapWithConcurrency(feeds, concurrencyOf(options), (feed) =>
+    syncFeed(feed.id, options)
+  );
 }
 
 /** Every workspace with at least one calendar link, for the scheduled job. */
 export async function syncAllPortfolios(
   options: SyncOptions = {}
 ): Promise<{ portfolios: number; outcomes: SyncOutcome[] }> {
-  const rows = await query<{ id: string }>(
-    `select distinct p.id
+  // Collect every feed first so the bound applies across the whole pass, not
+  // separately to each portfolio (which would multiply concurrent fetches).
+  const rows = await query<{ id: string; feed_id: string }>(
+    `select distinct p.id, f.id as feed_id
        from portfolio p
        join property pr on pr.portfolio_id = p.id and pr.deleted_at is null
        join calendar_feed f on f.property_id = pr.id
-      order by p.id`
+      order by p.id, f.id`
   );
-  const outcomes: SyncOutcome[] = [];
-  for (const row of rows) outcomes.push(...(await syncPortfolioFeeds(row.id, options)));
-  return { portfolios: rows.length, outcomes };
+  const outcomes = await mapWithConcurrency(rows, concurrencyOf(options), (row) =>
+    syncFeed(row.feed_id, options)
+  );
+  return {
+    portfolios: new Set(rows.map((row) => row.id)).size,
+    outcomes,
+  };
 }

@@ -87,3 +87,38 @@ test('the scheduled pass syncs every portfolio and does not duplicate stays', as
     assert.equal(row?.count, 1, 'still one stay per property after two passes');
   }
 });
+
+test('one pass fetches feeds in parallel up to the configured bound', async () => {
+  let active = 0;
+  let peak = 0;
+  const slow: FetchLike = async (url) => {
+    active += 1;
+    peak = Math.max(peak, active);
+    await new Promise((resolve) => setTimeout(resolve, 120));
+    active -= 1;
+    return feed(url);
+  };
+
+  const result = await syncAllPortfolios({ fetchImpl: slow, concurrency: 2 });
+  assert.equal(result.portfolios, 2);
+  assert.equal(result.outcomes.length, 2);
+  assert.equal(peak, 2, 'two feeds were in flight together, never more');
+});
+
+test('the external cron endpoint refuses requests without the shared secret', async () => {
+  const previous = process.env.CRON_SECRET;
+  process.env.CRON_SECRET = 'test-cron-secret';
+  try {
+    const missing = await app.inject({ method: 'POST', url: '/api/cron/sync' });
+    assert.equal(missing.statusCode, 401);
+    const wrong = await app.inject({
+      method: 'POST',
+      url: '/api/cron/sync',
+      headers: { 'x-cron-secret': 'not-the-secret' },
+    });
+    assert.equal(wrong.statusCode, 401);
+  } finally {
+    if (previous === undefined) delete process.env.CRON_SECRET;
+    else process.env.CRON_SECRET = previous;
+  }
+});

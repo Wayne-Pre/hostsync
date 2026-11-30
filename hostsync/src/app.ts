@@ -20,6 +20,7 @@ import {
 import { createSession, findSession, revokeSession, SESSION_TTL_DAYS } from './auth/sessions.ts';
 import type { AuthenticatedSession } from './auth/sessions.ts';
 import { sendAsset, sendShell } from './web.ts';
+import { runCalendarSync } from './calendar-sync.ts';
 
 export const SESSION_COOKIE = 'hs_session';
 const SESSION_MAX_AGE_SECONDS = SESSION_TTL_DAYS * 24 * 60 * 60;
@@ -203,6 +204,19 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
       currency: typeof input.currency === 'string' ? input.currency : undefined,
     });
     reply.code(200).send(result);
+  });
+
+  // ---- external cron (free GitHub Actions) ---------------------------------
+  // Registered outside the API plugin on purpose: it has no session cookie,
+  // only a shared secret set in Render and in the GitHub repo secrets.
+  app.post('/api/cron/sync', async (request, reply) => {
+    const secret = process.env.CRON_SECRET;
+    const provided = request.headers['x-cron-secret'];
+    if (!secret || typeof provided !== 'string' || provided !== secret) {
+      reply.code(401).send({ error: 'unauthorized', message: 'invalid cron secret' });
+      return;
+    }
+    reply.send(await runCalendarSync());
   });
 
   // ---- Stage 1 data API ----------------------------------------------------

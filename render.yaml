@@ -29,6 +29,9 @@ services:
       # queues once several agents were active at the same time.
       - key: PG_POOL_MAX
         value: '10'
+      # Must match the GitHub repository secret used by sync-schedule.yml.
+      - key: CRON_SECRET
+        sync: false
       - key: HOST
         value: '0.0.0.0'
       # Free email delivery (Resend: 100 messages/day). Add your verified
