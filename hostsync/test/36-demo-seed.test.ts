@@ -11,6 +11,9 @@ const PASSWORD = 'Demo12345!';
 
 after(async () => {
   await deleteUser(EMAIL).catch(() => {});
+  for (const email of ['agency@hostsync.app', 'brian@hostsync.app', 'grace@hostsync.app']) {
+    await deleteUser(email).catch(() => {});
+  }
   await closePool();
 });
 
@@ -23,6 +26,8 @@ test('seed:demo creates an account that can sign in and read real data', () => {
   assert.match(output, /Demo account ready/);
   assert.match(output, /Field-worker login: cleaner@hostsync.app \/ Cleaner12345!/);
   assert.match(output, /6 properties, 36 stays/);
+  assert.match(output, /Agency admin: agency@hostsync\.app \/ Agency12345!/);
+  assert.match(output, /brian@hostsync\.app \/ Agent12345!/);
 });
 
 test('the seeded demo account has a working dashboard and ledger', async () => {
@@ -91,5 +96,34 @@ test('the seeded demo account has a working dashboard and ledger', async () => {
     .flatMap((column) => column.tasks);
   assert.ok(mine.length >= 12, 'the demo cleaner has real jobs across the board');
 
+  await app.close();
+});
+
+test('the seeded agency admin sees both agents in one roll-up', async () => {
+  const app = buildApp({ logger: false });
+  await app.ready();
+  const login = await app.inject({
+    method: 'POST',
+    url: '/auth/login',
+    payload: { email: 'agency@hostsync.app', password: 'Agency12345!' },
+  });
+  assert.equal(login.statusCode, 200, login.body);
+  const cookie = login.cookies.find((entry) => entry.name === 'hs_session')?.value;
+  const overview = await app.inject({
+    method: 'GET',
+    url: '/api/agency',
+    headers: { cookie: `hs_session=${cookie}` },
+  });
+  assert.equal(overview.statusCode, 200, overview.body);
+  const body = overview.json() as {
+    totals: { agents: number; properties: number };
+    agents: Array<{ email: string }>;
+  };
+  assert.equal(body.totals.agents, 2);
+  assert.equal(body.totals.properties, 5);
+  assert.deepEqual(
+    body.agents.map((agent) => agent.email).sort(),
+    ['brian@hostsync.app', 'grace@hostsync.app']
+  );
   await app.close();
 });

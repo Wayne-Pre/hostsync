@@ -818,6 +818,9 @@ The properties and bookings screens (F-21–F-35) have their own browser test in
 | Phone layout | **Done** — below 900 px the shell becomes one full-width column with a clean brand bar, stacked cards and the original dark slide-in drawer; T-13 asserts the content fills a 390 px viewport with no horizontal overflow |
 | Field-worker login | **Done** — migration 016 adds `app_user.account_role`, links a `team_member` to a login, and stores task photos and attributed events. A cleaner gets `/my-jobs` with only assigned work, start/checklist/photo/done, and an installable phone screen; the manager sees the same proof and audit trail on the board |
 | Team & access | **Done** — `/team` (sidebar link under the ten destinations) shows the roster, whether each person has a phone login, and lets a manager add a person, issue an email + password, reset it (which ends old sessions) and pause somebody. Cleaners never self-register: the company owns the account |
+| Agency accounts | **Done** — an agency sits above its agents. The admin creates each agent's account and workspace at `/agency`, sees a read-only roll-up across them, and can pause or resume a login. Agents are ordinary owners with their own portfolio, so isolation is unchanged and no account can administer another |
+| Property transfer | **Done** — the admin moves a property between agents; bookings, tasks, accounts and fee rules follow the property id, while ledger rows and draft statements follow the portfolio. An approved or paid statement blocks the move because frozen money cannot be rewritten |
+| Shared cleaners | **Done** — migration 018 lets one cleaner login belong to several rosters. `/my-jobs` merges the workspaces, each job names its agency, and pausing one roster does not end the login while another is still active |
 | Channel indicators | **Done** — the settings boxes are read-only: Airbnb/Booking.com/Vrbo turn on from real calendar feeds, Direct from a manual stay, WhatsApp from a saved business number; a click alone cannot fake a connection |
 | Automatic calendar sync | **Done** — the server syncs every workspace at startup (so each wake of a free host refreshes) and every 30 minutes while awake; `npm run sync:calendars` does one pass manually. T-26-style imports stay idempotent across workspaces |
 
@@ -839,13 +842,13 @@ The properties and bookings screens (F-21–F-35) have their own browser test in
 `node scripts/selfcheck.mjs` (typecheck → web bundle → migrations → **every** test file, one at a time) ends with:
 
 ```
-ℹ tests 175
-ℹ pass 175
+ℹ tests 188
+ℹ pass 188
 ℹ fail 0
 SELF-CHECK PASSED
 ```
 
-All 77 features (F-01 – F-77) and all 77 contract tests (T-01 – T-77) are covered; the extra 98 assertions are the defect-level tests the original could not ship (constraint races, pricing reproduction, SSRF gates, idempotent sync, honest failure states) plus the Stage 3 exit criteria (append-only ledger, frozen statements, zero-drift reconciliation, real statement detail, effective-dated fees), the HTTPS mail transport used in deployment, and the field-worker access flow.
+All 77 features (F-01 – F-77) and all 77 contract tests (T-01 – T-77) are covered; the extra 111 assertions are the defect-level tests the original could not ship (constraint races, pricing reproduction, SSRF gates, idempotent sync, honest failure states) plus the Stage 3 exit criteria (append-only ledger, frozen statements, zero-drift reconciliation, real statement detail, effective-dated fees), the HTTPS mail transport used in deployment, and the field-worker access flow.
 
 Reproduce it with:
 

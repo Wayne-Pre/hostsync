@@ -14,6 +14,11 @@ const EMAIL = 'demo@hostsync.app';
 const PASSWORD = 'Demo12345!';
 export const WORKER_EMAIL = 'cleaner@hostsync.app';
 export const WORKER_PASSWORD = 'Cleaner12345!';
+const AGENCY_EMAIL = 'agency@hostsync.app';
+const AGENCY_PASSWORD = 'Agency12345!';
+const BRIAN_EMAIL = 'brian@hostsync.app';
+const GRACE_EMAIL = 'grace@hostsync.app';
+const AGENT_PASSWORD = 'Agent12345!';
 const COMMISSION = { airbnb: 1500, booking_com: 1500, vrbo: 800, direct: 0, whatsapp: 0 };
 const CHANNELS = ['airbnb', 'booking_com', 'vrbo', 'direct', 'whatsapp'];
 const CATEGORY_LABELS = {
@@ -43,10 +48,11 @@ async function main() {
   const workerHash = await hashPassword(WORKER_PASSWORD);
   const summary = await withTransaction(async (client) => {
     await client.query("set local hostsync.ledger_purge = 'on'");
-    const existing = await client.query('select id from app_user where lower(email) = lower($1)', [EMAIL]);
-    if (existing.rows[0]) {
-      const oldId = existing.rows[0].id;
-      // booking.property_id has no cascade, so clear stays before the owner.
+    // booking.property_id has no cascade, so clear stays before each owner.
+    async function purge(email: string) {
+      const found = await client.query('select id from app_user where lower(email) = lower($1)', [email]);
+      if (!found.rows[0]) return;
+      const oldId = found.rows[0].id;
       await client.query(
         `delete from booking where property_id in (
            select id from property where portfolio_id in (
@@ -56,6 +62,9 @@ async function main() {
         [oldId]
       );
       await client.query('delete from app_user where id = $1', [oldId]);
+    }
+    for (const email of [EMAIL, AGENCY_EMAIL, BRIAN_EMAIL, GRACE_EMAIL]) {
+      await purge(email);
     }
 
     const userRow = await client.query(
@@ -340,14 +349,148 @@ async function main() {
       statements += 1;
     }
 
+    // An agency sits above two agent workspaces. Each agent has their own
+    // portfolio; the admin only reads a roll-up. The demo cleaner is linked to
+    // Brian's roster too, so one login shows both agencies' work.
+    const agencyHash = await hashPassword(AGENCY_PASSWORD);
+    const agentHash = await hashPassword(AGENT_PASSWORD);
+    const adminRow = await client.query(
+      `insert into app_user (email, password_hash, display_name, is_verified, onboarding_complete)
+       values ($1, $2, 'Agency Admin', true, true) returning id`,
+      [AGENCY_EMAIL, agencyHash]
+    );
+    const adminId = adminRow.rows[0].id;
+    const agencyRow = await client.query(
+      `insert into agency (name, currency, admin_user_id)
+       values ('SmartEdge Property Group', 'KES', $1) returning id`,
+      [adminId]
+    );
+    const agencyId = agencyRow.rows[0].id;
+    await client.query('update app_user set agency_id = $2 where id = $1', [adminId, agencyId]);
+    await client.query(
+      `insert into portfolio (name, currency, owner_id, timezone, business_name)
+       values ('Agency HQ', 'KES', $1, 'Africa/Nairobi', 'SmartEdge Property Group')`,
+      [adminId]
+    );
+
+    const monthStart = `${today.slice(0, 7)}-01`;
+    let agencyBookings = 0;
+    let brianPortfolioId: string | null = null;
+    const agents = [
+      {
+        name: 'Brian Omondi', email: BRIAN_EMAIL, workspace: 'Brian properties',
+        homes: [
+          ['Lavington Terrace', 'apartment', 'Lavington', 1_800_000, 300_000],
+          ['Kilimani Serviced', 'apartment', 'Kilimani', 1_400_000, 250_000],
+          ['Karen Garden', 'cottage', 'Karen', 2_100_000, 350_000],
+        ],
+      },
+      {
+        name: 'Grace Wanjiku', email: GRACE_EMAIL, workspace: 'Grace properties',
+        homes: [
+          ['Nyali Perfoma', 'house', 'Nyali', 3_000_000, 500_000],
+          ['Riverside Loft', 'apartment', 'Riverside', 1_100_000, 200_000],
+        ],
+      },
+    ] as const;
+
+    for (const agent of agents) {
+      const userRow = await client.query(
+        `insert into app_user (email, password_hash, display_name, is_verified,
+                               onboarding_complete, account_role, agency_id)
+         values ($1, $2, $3, true, true, 'owner', $4) returning id`,
+        [agent.email, agentHash, agent.name, agencyId]
+      );
+      const agentUserId = userRow.rows[0].id;
+      const pf = await client.query(
+        `insert into portfolio (name, currency, owner_id, timezone)
+         values ($1, 'KES', $2, 'Africa/Nairobi') returning id`,
+        [agent.workspace, agentUserId]
+      );
+      const agentPortfolioId = pf.rows[0].id;
+      if (agent.email === BRIAN_EMAIL) brianPortfolioId = agentPortfolioId;
+
+      await client.query(
+        `insert into team_member (portfolio_id, name, role, hourly_rate_cents, active)
+         values ($1, $2, 'cleaner', 45000, true)`,
+        [agentPortfolioId, 'Otieno Kefa']
+      );
+
+      for (const [home, type, area, rate, cleaning] of agent.homes) {
+        const p = await client.query(
+          `insert into property (portfolio_id, name, status, type, neighbourhood, city, address,
+                                 bedrooms, baths, guests, nightly_rate_cents, cleaning_fee_cents,
+                                 management_fee_bps, owner_name, owner_email, currency, timezone,
+                                 checkin_time, checkout_time)
+           values ($1, $2, 'live', $3, $4, 'Nairobi', $5, 2, 2, 4, $6, $7, 1500,
+                   'Agency Client', 'client@example.test', 'KES', 'Africa/Nairobi', '15:00', '11:00')
+           returning id`,
+          [agentPortfolioId, home, type, area, `${area}, Nairobi`, rate, cleaning]
+        );
+        const propertyId = p.rows[0].id;
+        await client.query(
+          `insert into property_account (property_id, label, verified, opening_balance_cents, balance_cents)
+           values ($1, 'Agency account', true, 250000, 250000)`,
+          [propertyId]
+        );
+
+        const gross = rate * 3 + cleaning;
+        const start = addDays(today, -12);
+        const b = await client.query(
+          `insert into booking (property_id, reference, guest_name, channel, stay, guests,
+                                gross_cents, commission_bps, net_cents, rate_version,
+                                payment_status, status, source)
+           values ($1, $2, $3, 'airbnb', daterange($4::date, $4::date + 3, '[)'), 2,
+                   $5, 1500, $6, 1, 'paid', 'completed', 'import') returning id`,
+          [propertyId, `HS-A${agencyBookings + 1000}`, `Guest ${home}`, start, gross, gross]
+        );
+        await client.query(
+          `insert into transaction (portfolio_id, property_id, booking_id, account_id, kind,
+                                    category, amount_cents, description, posted, occurred_on)
+           values ($1, $2, $3, $2, 'credit', 'booking_revenue', $4, $5, true, $6::date)`,
+          [agentPortfolioId, propertyId, b.rows[0].id, gross, `Stay — ${home}`, monthStart]
+        );
+        await client.query(
+          `update property_account set balance_cents = balance_cents + $2 where property_id = $1`,
+          [propertyId, gross]
+        );
+        await client.query(
+          `insert into task (property_id, booking_id, kind, title, window_start, window_end,
+                             status, assignee, expected_cost_cents)
+           select $1, $2, 'turnover', $3,
+                  ($4::date + p.checkout_time) at time zone p.timezone,
+                  ($4::date + p.checkin_time) at time zone p.timezone,
+                  'scheduled', 'Otieno Kefa', 350000
+             from property p where p.id = $1`,
+          [propertyId, b.rows[0].id, `Turnover — ${home}`, addDays(today, 2)]
+        );
+        agencyBookings += 1;
+      }
+    }
+
+    // The worker's single login is linked to the demo roster and Brian's.
+    await client.query(
+      `update team_member set user_id = $1
+        where portfolio_id = $2 and name = 'Otieno Kefa'`,
+      [worker.rows[0].id, brianPortfolioId]
+    );
+    await client.query(
+      `insert into agency_event (agency_id, actor_id, action, detail)
+       values ($1, $2, 'demo_seeded', $3::jsonb)`,
+      [agencyId, adminId, JSON.stringify({ agents: agents.length, properties: agencyBookings })]
+    );
+
     return { userId, portfolioId, properties: propertyIds.length, bookings: bookingCount,
-      revenue, expenses, statements };
+      revenue, expenses, statements, agencyBookings };
   });
 
   console.log(`Demo account ready: ${EMAIL} / ${PASSWORD}`);
   console.log(`Field-worker login: ${WORKER_EMAIL} / ${WORKER_PASSWORD}`);
   console.log(`  ${summary.properties} properties, ${summary.bookings} stays, ` +
     `${summary.statements} statements, revenue ${money(summary.revenue)}, expenses ${money(summary.expenses)}`);
+  console.log(`Agency admin: ${AGENCY_EMAIL} / ${AGENCY_PASSWORD}`);
+  console.log(`Agents: ${BRIAN_EMAIL} / ${AGENT_PASSWORD}, ${GRACE_EMAIL} / ${AGENT_PASSWORD}`);
+  console.log(`  agency: 5 agent properties, ${summary.agencyBookings} stays`);
 }
 
 function nowSql() {
