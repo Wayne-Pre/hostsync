@@ -101,12 +101,13 @@ test('T-62 the four financial numbers come from posted money and unpaid stays', 
   });
   void unpaid;
 
-  // An expense this month.
+  // An expense this month. Use the first of the month so the test stays
+  // correct even on the 1st, 2nd or 3rd when -3 days falls in the previous month.
   await post(
     '/api/transactions/expense',
     {
       propertyId,
-      date: addDays(today, -3),
+      date: monthStart,
       category: 'housekeeping',
       amountCents: 200_000,
       description: 'Deep clean',

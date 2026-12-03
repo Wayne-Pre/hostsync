@@ -8,7 +8,13 @@
  */
 import { query, queryOne, withTransaction } from './db.ts';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from './errors.ts';
-import { BOARD_COLUMNS, TURNOVER_CHECKLIST, loadBoard } from './operations.ts';
+import {
+  BOARD_COLUMNS,
+  REQUIRED_PHOTO_CATEGORIES,
+  TIGHT_TURNOVER_MINUTES,
+  TURNOVER_CHECKLIST,
+  loadBoard,
+} from './operations.ts';
 import type { Board, TaskCard, TaskKind, TaskStatus } from './operations.ts';
 import type { WorkerMembership } from './team.ts';
 
@@ -81,25 +87,34 @@ export async function listMyJobs(memberships: WorkerMembership[]): Promise<Board
 }
 
 export interface TaskProof {
-  photos: Array<{ id: string; dataUrl: string; caption: string | null; createdAt: string; by: string | null }>;
+  photos: Array<{
+    id: string;
+    dataUrl: string;
+    caption: string | null;
+    category: string | null;
+    createdAt: string;
+    by: string | null;
+  }>;
   events: Array<{ id: string; action: string; detail: Record<string, unknown>; createdAt: string; by: string | null }>;
+  issues: Array<{ id: string; body: string; createdAt: string; by: string | null }>;
 }
 
 /** The manager's view of the proof behind a card. */
 export async function taskProof(taskId: string, portfolioId: string): Promise<TaskProof> {
   await ownedTask(taskId, portfolioId);
-  const [photos, events] = await Promise.all([
+  const [photos, events, issues] = await Promise.all([
     query<{
       id: string;
       data_url: string | null;
       encoded: string | null;
       mime_type: string | null;
       caption: string | null;
+      category: string | null;
       created_at: Date;
       by: string | null;
     }>(
       `select ph.id, ph.data_url, encode(ph.data, 'base64') as encoded,
-              ph.mime_type, ph.caption, ph.created_at, u.display_name as by
+              ph.mime_type, ph.caption, ph.category, ph.created_at, u.display_name as by
          from task_photo ph left join app_user u on u.id = ph.uploaded_by
         where ph.task_id = $1 order by ph.created_at`,
       [taskId]
@@ -110,6 +125,12 @@ export async function taskProof(taskId: string, portfolioId: string): Promise<Ta
         where ev.task_id = $1 order by ev.created_at`,
       [taskId]
     ),
+    query<{ id: string; body: string; created_at: Date; by: string | null }>(
+      `select i.id, i.body, i.created_at, u.display_name as by
+         from task_issue i left join app_user u on u.id = i.actor_id
+        where i.task_id = $1 order by i.created_at`,
+      [taskId]
+    ),
   ]);
   return {
     photos: photos.map((row) => ({
@@ -118,12 +139,16 @@ export async function taskProof(taskId: string, portfolioId: string): Promise<Ta
         ? `data:${row.mime_type ?? 'image/jpeg'};base64,${row.encoded}`
         : row.data_url ?? '',
       caption: row.caption,
+      category: row.category,
       createdAt: row.created_at.toISOString(),
       by: row.by,
     })),
     events: events.map((row) => ({
       id: row.id, action: row.action, detail: row.detail,
       createdAt: row.created_at.toISOString(), by: row.by,
+    })),
+    issues: issues.map((row) => ({
+      id: row.id, body: row.body, createdAt: row.created_at.toISOString(), by: row.by,
     })),
   };
 }
@@ -134,9 +159,11 @@ export async function addTaskPhoto(input: {
   portfolioId: string;
   dataUrl: string;
   caption: string | null;
+  category?: string | null;
   actorId: string | null;
 }): Promise<void> {
   await ownedTask(input.taskId, input.portfolioId);
+  const category = typeof input.category === 'string' ? input.category.trim().slice(0, 40) || null : null;
   if (!DATA_IMAGE.test(input.dataUrl)) {
     throw new ValidationError('a photo must be a data image', 'dataUrl');
   }
@@ -147,14 +174,148 @@ export async function addTaskPhoto(input: {
   }
   const client = await withTransaction(async (tx) => {
     const inserted = await tx.query<{ id: string }>(
-      `insert into task_photo (task_id, uploaded_by, data, mime_type, caption)
-       values ($1, $2, $3, $4, $5) returning id`,
-      [input.taskId, input.actorId, bytes, `image/${mime === 'jpg' ? 'jpeg' : mime}`, input.caption]
+      `insert into task_photo (task_id, uploaded_by, data, mime_type, caption, category)
+       values ($1, $2, $3, $4, $5, $6) returning id`,
+      [input.taskId, input.actorId, bytes, `image/${mime === 'jpg' ? 'jpeg' : mime}`, input.caption, category]
     );
     return inserted.rows[0]?.id;
   });
   if (!client) throw new Error('photo insert returned no row');
-  await recordEvent(input.taskId, input.actorId, 'photo_added', { caption: input.caption });
+  await recordEvent(input.taskId, input.actorId, 'photo_added', { caption: input.caption, category });
+}
+
+/** A cleaner can flag a problem on site; the dispatcher sees it with the proof. */
+export async function reportTaskIssue(input: {
+  taskId: string;
+  portfolioId: string;
+  body: string;
+  actorId: string | null;
+}): Promise<void> {
+  await ownedTask(input.taskId, input.portfolioId);
+  const body = input.body.trim();
+  if (!body) throw new ValidationError('describe the issue', 'body');
+  if (body.length > 2000) throw new ValidationError('keep the issue under 2000 characters', 'body');
+  await query(
+    `insert into task_issue (task_id, portfolio_id, actor_id, body)
+     values ($1, $2, $3, $4)`,
+    [input.taskId, input.portfolioId, input.actorId, body]
+  );
+  await recordEvent(input.taskId, input.actorId, 'issue_reported', { body });
+}
+
+export interface WorkerJobDetail {
+  job: {
+    id: string;
+    kind: string;
+    title: string;
+    status: string;
+    propertyName: string;
+    propertyAddress: string | null;
+    workspaceName: string;
+    windowStart: string;
+    windowEnd: string;
+    tight: boolean;
+    assignee: string;
+    notes: string | null;
+    checklist: Array<{ position: number; label: string; done: boolean }>;
+    checklistDone: number;
+    checklistTotal: number;
+    requiredPhotos: Array<{ category: string; done: boolean }>;
+    photoDone: number;
+    photoTotal: number;
+    startedAt: string | null;
+    completedAt: string | null;
+  };
+  proof: TaskProof;
+  dispatcherPhone: string | null;
+}
+
+/** The one-job view behind the cleaner's guided flow. */
+export async function workerJobDetail(
+  taskId: string,
+  memberships: WorkerMembership[]
+): Promise<WorkerJobDetail> {
+  const row = await queryOne<{
+    id: string;
+    kind: string;
+    title: string;
+    status: string;
+    assignee: string;
+    window_start: Date;
+    window_end: Date;
+    started_at: Date | null;
+    completed_at: Date | null;
+    notes: string | null;
+    required_photo_categories: string[];
+    property_name: string;
+    address: string | null;
+    workspace_name: string;
+    business_phone: string | null;
+    portfolio_id: string;
+  }>(
+    `select t.id, t.kind, t.title, t.status, t.assignee, t.window_start, t.window_end,
+            t.started_at, t.completed_at, t.notes, t.required_photo_categories,
+            p.name as property_name, p.address, pf.name as workspace_name,
+            pf.business_phone, pf.id as portfolio_id
+       from task t
+       join property p on p.id = t.property_id
+       join portfolio pf on pf.id = p.portfolio_id
+      where t.id = $1`,
+    [taskId]
+  );
+  if (!row) throw new NotFoundError('task');
+  const membership = memberships.find(
+    (entry) => entry.portfolioId === row.portfolio_id && entry.name === row.assignee
+  );
+  if (!membership) throw new ForbiddenError('that job is not assigned to you');
+
+  const [checks, categories, proof] = await Promise.all([
+    query<{ position: number; label: string; done: boolean }>(
+      `select position, label, done from task_checklist_item
+        where task_id = $1 order by position`,
+      [taskId]
+    ),
+    query<{ category: string | null }>(
+      'select distinct category from task_photo where task_id = $1 and category is not null',
+      [taskId]
+    ),
+    taskProof(taskId, row.portfolio_id),
+  ]);
+  const filled = new Set(categories.map((entry) => entry.category));
+  const requiredPhotos = (row.required_photo_categories ?? []).map((category) => ({
+    category,
+    done: filled.has(category),
+  }));
+  const checklistDone = checks.filter((entry) => entry.done).length;
+
+  return {
+    job: {
+      id: row.id,
+      kind: row.kind,
+      title: row.title,
+      status: row.status,
+      propertyName: row.property_name,
+      propertyAddress: row.address,
+      workspaceName: row.workspace_name,
+      windowStart: row.window_start.toISOString(),
+      windowEnd: row.window_end.toISOString(),
+      tight:
+        row.window_end.getTime() - row.window_start.getTime() <
+        TIGHT_TURNOVER_MINUTES * 60_000,
+      assignee: row.assignee,
+      notes: row.notes,
+      checklist: checks,
+      checklistDone,
+      checklistTotal: checks.length,
+      requiredPhotos,
+      photoDone: requiredPhotos.filter((entry) => entry.done).length,
+      photoTotal: requiredPhotos.length,
+      startedAt: row.started_at?.toISOString() ?? null,
+      completedAt: row.completed_at?.toISOString() ?? null,
+    },
+    proof,
+    dispatcherPhone: row.business_phone,
+  };
 }
 
 export const TASK_KINDS: readonly TaskKind[] = ['turnover', 'maintenance', 'inspection', 'other'];
@@ -211,13 +372,14 @@ export async function createTask(input: CreateTaskInput): Promise<TaskCard> {
     const inserted = await client.query<TaskIdRow>(
       `insert into task (
          property_id, kind, title, window_start, window_end,
-         status, assignee, priority, expected_cost_cents, notes
+         status, assignee, priority, expected_cost_cents, notes,
+         required_photo_categories
        )
        values (
          $1, $2, $3,
          (($4::date + $5::time) at time zone (select timezone from property where id = $1)),
          (($4::date + $6::time) at time zone (select timezone from property where id = $1)),
-         'scheduled', $7, $8, $9, $10
+         'scheduled', $7, $8, $9, $10, $11::jsonb
        )
        returning id`,
       [
@@ -231,6 +393,7 @@ export async function createTask(input: CreateTaskInput): Promise<TaskCard> {
         priority,
         cost,
         input.notes,
+        JSON.stringify(kind === 'turnover' ? REQUIRED_PHOTO_CATEGORIES : []),
       ]
     );
     const taskId = inserted.rows[0]?.id;
@@ -285,6 +448,22 @@ export async function moveTask(
     if ((open?.open_items ?? 0) > 0) {
       throw new ConflictError(
         `the checklist is not finished — ${open?.open_items} item${open?.open_items === 1 ? '' : 's'} still open`
+      );
+    }
+    const photos = await queryOne<{ missing: number }>(
+      `select count(*)::int as missing
+         from jsonb_array_elements_text(
+                coalesce((select required_photo_categories from task where id = $1), '[]'::jsonb)
+              ) as required(category)
+        where not exists (
+          select 1 from task_photo ph
+           where ph.task_id = $1 and ph.category = required.category
+        )`,
+      [taskId]
+    );
+    if ((photos?.missing ?? 0) > 0) {
+      throw new ConflictError(
+        `add the required proof photos first — ${photos?.missing} slot${photos?.missing === 1 ? '' : 's'} still empty`
       );
     }
   }

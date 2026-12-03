@@ -15,6 +15,7 @@ import { SettingsScreen } from './settings.tsx';
 import { Properties } from './properties.tsx';
 import { Bookings } from './bookings.tsx';
 import { MyJobs } from './myjobs.tsx';
+import { WorkerToday, WorkerChecklist, WorkerJob, WorkerPhotos, WorkerReview } from './workflow.tsx';
 import { TeamScreen } from './team.tsx';
 import { AgencyScreen } from './agency.tsx';
 
@@ -36,10 +37,31 @@ export function App() {
       {path === '/forgot-password' ? <ForgotPassword /> : null}
       {path === '/reset-password' ? <ResetPassword /> : null}
       {path === '/onboarding' ? <Onboarding /> : null}
-      {path === '/my-jobs' ? <MyJobs /> : null}
+      {path === '/my-jobs' ? <WorkerToday /> : null}
+      {workerStep(path, 'checklist') ? (
+        <WorkerChecklist taskId={workerStep(path, 'checklist')!} />
+      ) : null}
+      {workerStep(path, 'photos') ? (
+        <WorkerPhotos taskId={workerStep(path, 'photos')!} />
+      ) : null}
+      {workerStep(path, 'review') ? (
+        <WorkerReview taskId={workerStep(path, 'review')!} />
+      ) : null}
+      {workerJobId(path) ? <WorkerJob taskId={workerJobId(path)!} /> : null}
       {isAppPage(path) ? <AppShell>{screenFor(path)}</AppShell> : null}
     </ToastProvider>
   );
+}
+
+/** A cleaner flow page is a real document route, matched before the app shell. */
+function workerStep(path: string, step: string): string | null {
+  const match = /^\/my-jobs\/([^/]+)\/(checklist|photos|review)$/.exec(path);
+  return match && match[2] === step ? match[1]! : null;
+}
+
+function workerJobId(path: string): string | null {
+  const match = /^\/my-jobs\/([^/]+)$/.exec(path);
+  return match ? match[1]! : null;
 }
 
 function isAppPage(path: string): boolean {

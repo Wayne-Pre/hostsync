@@ -49,12 +49,13 @@ export async function scheduleTurnover(client: PoolClient, booking: Booking): Pr
 
   const inserted = await client.query<{ id: string }>(
     `insert into task (
-       property_id, booking_id, kind, title, window_start, window_end, status, notes
+       property_id, booking_id, kind, title, window_start, window_end, status, notes,
+       required_photo_categories
      )
      select $1, $2, 'turnover', $3,
             (($4::date + $5::time) at time zone $6),
             (($4::date + $7::time) at time zone $6),
-            'scheduled', $8
+            'scheduled', $8, $9::jsonb
       where not exists (
         select 1 from task
          where booking_id = $2 and kind = 'turnover' and status <> 'cancelled'
@@ -69,6 +70,7 @@ export async function scheduleTurnover(client: PoolClient, booking: Booking): Pr
       times.timezone,
       times.checkin_time,
       'Scheduled automatically when the stay was confirmed.',
+      JSON.stringify(REQUIRED_PHOTO_CATEGORIES),
     ]
   );
 
@@ -106,6 +108,14 @@ export async function cancelTurnover(client: PoolClient, bookingId: string): Pro
 
 export type TaskStatus = 'scheduled' | 'in_progress' | 'done' | 'cancelled';
 export type TaskKind = 'turnover' | 'maintenance' | 'inspection' | 'other';
+
+/** The six proof slots a turnover must show before it can be completed. */
+export const REQUIRED_PHOTO_CATEGORIES = [
+  'Kitchen', 'Bathroom', 'Bedroom', 'Living Room', 'Entrance', 'Final Overview',
+] as const;
+
+/** A turnover with less than this many minutes between checkout and check-in. */
+export const TIGHT_TURNOVER_MINUTES = 270;
 export type BoardColumn = 'unassigned' | 'scheduled' | 'on_site' | 'complete';
 
 export const BOARD_COLUMNS: readonly { key: BoardColumn; label: string }[] = [

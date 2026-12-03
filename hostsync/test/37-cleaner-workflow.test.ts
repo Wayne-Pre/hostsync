@@ -157,8 +157,18 @@ test('start, checklist, photo and done are attributed to the worker', async () =
   const photo = await worker('POST', `/api/tasks/${taskId}/photos`, {
     dataUrl: 'data:image/png;base64,iVBORw0KGgo=',
     caption: 'Finished space',
+    category: 'Kitchen',
   });
   assert.equal(photo.statusCode, 200, photo.body);
+
+  for (const category of ['Bathroom', 'Bedroom', 'Living Room', 'Entrance', 'Final Overview']) {
+    const more = await worker('POST', `/api/tasks/${taskId}/photos`, {
+      dataUrl: 'data:image/png;base64,iVBORw0KGgo=',
+      caption: category,
+      category,
+    });
+    assert.equal(more.statusCode, 200, more.body);
+  }
 
   const done = await worker('POST', `/api/tasks/${taskId}/complete`);
   assert.equal(done.statusCode, 200, done.body);
@@ -175,11 +185,13 @@ test('the manager can read the proof and the named audit trail', async () => {
   });
   assert.equal(proofResponse.statusCode, 200, proofResponse.body);
   const proof = proofResponse.json() as {
-    photos: Array<{ dataUrl: string; by: string | null }>;
+    photos: Array<{ dataUrl: string; by: string | null; category: string | null }>;
     events: Array<{ action: string; by: string | null }>;
   };
-  assert.equal(proof.photos.length, 1, 'one proof photo was saved');
-  assert.equal(proof.photos[0]?.by, 'Otieno Kefa');
+  assert.equal(proof.photos.length, 6, 'six proof photos were saved');
+  assert.ok(proof.photos.every((photo) => photo.by === 'Otieno Kefa'),
+    'every photo is attributed to the worker');
+  assert.equal(proof.photos[0]?.category, 'Kitchen');
   assert.match(proof.photos[0]!.dataUrl, /^data:image\/png;base64,/);
 
   const stored = await query<{ data_url: string | null; data: Buffer | null; mime_type: string | null }>(
@@ -191,7 +203,8 @@ test('the manager can read the proof and the named audit trail', async () => {
   assert.equal(stored[0]?.mime_type, 'image/png');
   const actions = proof.events.map((event) => event.action);
   assert.deepEqual(actions, ['start', 'check_checked', 'check_checked', 'check_checked',
-    'check_checked', 'check_checked', 'photo_added', 'complete']);
+    'check_checked', 'check_checked', 'photo_added', 'photo_added', 'photo_added',
+    'photo_added', 'photo_added', 'photo_added', 'complete']);
   assert.ok(proof.events.every((event) => event.by === 'Otieno Kefa'), 'every step is attributed');
 });
 

@@ -29,8 +29,10 @@ import {
   createTask,
   listMyJobs,
   moveTask,
+  reportTaskIssue,
   setChecklistItem,
   taskProof,
+  workerJobDetail,
 } from './tasks.ts';
 import {
   addMember,
@@ -386,7 +388,8 @@ export async function registerApi(
           const path = request.url.split('?')[0] ?? '';
           const allowed =
             path === '/api/my-jobs' ||
-            /^\/api\/tasks\/[^/]+\/(start|complete|reopen|checklist|photos|proof)$/.test(path);
+            /^\/api\/my-jobs\/[^/]+$/.test(path) ||
+            /^\/api\/tasks\/[^/]+\/(start|complete|reopen|checklist|photos|proof|issues)$/.test(path);
           if (!allowed) {
             reply.code(403).send({
               error: 'forbidden',
@@ -971,12 +974,35 @@ export async function registerApi(
         if (memberships.length === 0) throw new ForbiddenError('this login has no worker profile');
         return {
           jobs: await listMyJobs(memberships),
-          worker: memberships.map((entry) => entry.name).join(', '),
+          worker: [...new Set(memberships.map((entry) => entry.name))].join(', '),
           workspaces: memberships.map((entry) => ({
             name: entry.name,
             workspace: entry.portfolioName,
           })),
         };
+      });
+
+      api.get('/my-jobs/:id', async (request) => {
+        const session = request.session!;
+        if (session.user.accountRole !== 'cleaner') {
+          throw new ForbiddenError('this screen is for field workers');
+        }
+        const memberships = await findWorkerMemberships(session.user.id);
+        if (memberships.length === 0) throw new ForbiddenError('this login has no worker profile');
+        return workerJobDetail(params(request).id!, memberships);
+      });
+
+      api.post('/tasks/:id/issues', async (request) => {
+        const ctx = await taskContext(request);
+        if (ctx.membership) await assertAssignedTo(params(request).id!, ctx.membership);
+        const input = body(request);
+        await reportTaskIssue({
+          taskId: params(request).id!,
+          portfolioId: ctx.portfolioId,
+          body: String(input.body ?? ''),
+          actorId: ctx.actorId,
+        });
+        return { saved: true };
       });
 
       api.post('/tasks/:id/photos', async (request) => {
@@ -988,6 +1014,7 @@ export async function registerApi(
           portfolioId: ctx.portfolioId,
           dataUrl: String(input.dataUrl ?? ''),
           caption: typeof input.caption === 'string' ? input.caption : null,
+          category: typeof input.category === 'string' ? input.category : null,
           actorId: ctx.actorId,
         });
         return { saved: true };

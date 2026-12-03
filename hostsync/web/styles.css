@@ -3224,3 +3224,245 @@ textarea {
   }
 }
 
+/* ---- cleaner guided flow ------------------------------------------------ */
+.worker-back {
+  display: inline-block;
+  margin-bottom: 18px;
+  color: var(--ink-soft);
+  font-size: 13px;
+  text-decoration: none;
+}
+
+.worker-next,
+.worker-card,
+.worker-room,
+.worker-section {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 22px;
+  margin-bottom: 18px;
+}
+
+.worker-next-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.worker-next h2 {
+  font-family: var(--display);
+  font-size: 30px;
+  margin: 0 0 6px;
+}
+
+.worker-job-link {
+  display: inline-block;
+  margin: 10px 0 14px;
+  color: var(--gold);
+  font-size: 13px;
+}
+
+.worker-next-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+.worker-next-actions .btn {
+  text-decoration: none;
+}
+
+.worker-section h2,
+.worker-card h2,
+.worker-room h2 {
+  font-family: var(--display);
+  font-size: 22px;
+  margin: 0 0 14px;
+}
+
+.worker-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.worker-list li + li {
+  border-top: 1px solid var(--line);
+}
+
+.worker-list a {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 12px;
+  padding: 12px 0;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.worker-list a span,
+.worker-list a small {
+  color: var(--ink-soft);
+  font-size: 12px;
+}
+
+.worker-list a small {
+  grid-column: 1 / -1;
+}
+
+.worker-two-col {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.worker-notes {
+  padding-left: 18px;
+  color: var(--ink-soft);
+  line-height: 1.6;
+}
+
+.badge-tight {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #f7e6d5;
+  color: #8a4b1c;
+  font: 600 10px var(--mono);
+  letter-spacing: 0.06em;
+}
+
+.worker-progress-bar {
+  height: 10px;
+  background: var(--line);
+  border-radius: 999px;
+  overflow: hidden;
+  margin: 14px 0 8px;
+}
+
+.worker-progress-bar div {
+  height: 100%;
+  background: var(--gold);
+  transition: width 180ms ease;
+}
+
+.worker-room .worker-checklist li.is-done span {
+  text-decoration: line-through;
+  color: var(--ink-soft);
+}
+
+.worker-slots {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 20px;
+}
+
+.worker-slots li {
+  display: grid;
+  grid-template-columns: 1fr 72px auto;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.worker-slots li.is-filled strong::after {
+  content: ' ✓';
+  color: #2e7d32;
+}
+
+.worker-slots small {
+  display: block;
+  color: var(--ink-soft);
+  font-size: 11px;
+}
+
+.worker-slots img {
+  width: 72px;
+  height: 56px;
+  object-fit: cover;
+  border-radius: 8px;
+}
+
+.worker-slots label {
+  position: relative;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.worker-slots input[type='file'] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.worker-card textarea {
+  width: 100%;
+  min-height: 90px;
+  padding: 12px;
+  margin: 10px 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font: inherit;
+  resize: vertical;
+}
+
+.worker-issue {
+  padding: 10px 12px;
+  border-left: 3px solid var(--gold);
+  background: #f7f2ea;
+  font-size: 13px;
+}
+
+.worker-review-list {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 18px;
+}
+
+.worker-review-list li {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.worker-confirm {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 18px;
+  font-size: 14px;
+}
+
+.worker-success {
+  background: #eaf5ea;
+  border: 1px solid #b9d9b9;
+  border-radius: 14px;
+  padding: 28px;
+  text-align: center;
+}
+
+.worker-success h1 {
+  font-family: var(--display);
+  font-size: 34px;
+  margin: 0 0 10px;
+}
+
+@media (max-width: 560px) {
+  .worker-two-col {
+    grid-template-columns: 1fr;
+  }
+
+  .worker-slots li {
+    grid-template-columns: 1fr 60px;
+  }
+
+  .worker-slots label {
+    grid-column: 1 / -1;
+  }
+}
+

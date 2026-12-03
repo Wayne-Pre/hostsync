@@ -297,7 +297,7 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
 
   // A worker's screen. Owners are sent back to their dashboard; a signed-out
   // visitor is sent to the same login everyone else uses.
-  app.get(MY_JOBS_PAGE, async (request, reply) => {
+  const workerPageGuard = async (request: FastifyRequest, reply: FastifyReply) => {
     const session = await currentSession(request);
     if (!session) {
       reply.code(302).header('location', '/login').send();
@@ -308,7 +308,20 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
       return;
     }
     sendShell(reply);
-  });
+  };
+
+  app.get(MY_JOBS_PAGE, workerPageGuard);
+
+  // The guided flow is made of real pages too, so every step keeps the same
+  // server-side guard before any shell or personal data is sent.
+  for (const page of [
+    '/my-jobs/:id',
+    '/my-jobs/:id/checklist',
+    '/my-jobs/:id/photos',
+    '/my-jobs/:id/review',
+  ]) {
+    app.get(page, workerPageGuard);
+  }
 
   // ---- F-09 session guard --------------------------------------------------
   // A signed-out visitor never receives the app shell: the redirect happens at

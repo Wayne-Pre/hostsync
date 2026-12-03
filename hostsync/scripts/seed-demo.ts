@@ -9,6 +9,7 @@
 import { query, queryOne, withTransaction, closePool } from '../src/db.ts';
 import { hashPassword } from '../src/auth/passwords.ts';
 import { addDays, todayUTC } from '../src/dates.ts';
+import { REQUIRED_PHOTO_CATEGORIES } from '../src/operations.ts';
 
 const EMAIL = 'demo@hostsync.app';
 const PASSWORD = 'Demo12345!';
@@ -232,14 +233,15 @@ async function main() {
         ];
         const plan = taskPlan[j]!;
         const t = await client.query(
-          `insert into task (property_id, booking_id, kind, title, window_start, window_end, status, assignee, expected_cost_cents)
+          `insert into task (property_id, booking_id, kind, title, window_start, window_end, status, assignee, expected_cost_cents, required_photo_categories)
            select $1, $2, 'turnover', $3,
                   ($4::date + p.checkout_time) at time zone p.timezone,
                   ($4::date + p.checkin_time) at time zone p.timezone,
-                  $5, $6, 350000
+                  $5, $6, 350000, $7::jsonb
              from property p where p.id = $1
            returning id`,
-          [propertyId, b.rows[0].id, `Turnover — ${guest}`, start, plan.status, plan.assignee]
+          [propertyId, b.rows[0].id, `Turnover — ${guest}`, start, plan.status, plan.assignee,
+            JSON.stringify(REQUIRED_PHOTO_CATEGORIES)]
         );
         for (const [position, label] of TURNOVER_ITEMS.entries()) {
           await client.query(
@@ -456,13 +458,14 @@ async function main() {
         );
         await client.query(
           `insert into task (property_id, booking_id, kind, title, window_start, window_end,
-                             status, assignee, expected_cost_cents)
+                             status, assignee, expected_cost_cents, required_photo_categories)
            select $1, $2, 'turnover', $3,
                   ($4::date + p.checkout_time) at time zone p.timezone,
                   ($4::date + p.checkin_time) at time zone p.timezone,
-                  'scheduled', 'Otieno Kefa', 350000
+                  'scheduled', 'Otieno Kefa', 350000, $5::jsonb
              from property p where p.id = $1`,
-          [propertyId, b.rows[0].id, `Turnover — ${home}`, addDays(today, 2)]
+          [propertyId, b.rows[0].id, `Turnover — ${home}`, addDays(today, 2),
+            JSON.stringify(REQUIRED_PHOTO_CATEGORIES)]
         );
         agencyBookings += 1;
       }
