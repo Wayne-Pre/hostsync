@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { getJson, sendJson, todayIso } from './client.ts';
 import { useToast } from './toast.tsx';
+import { Timeline } from './timeline.tsx';
 
 /**
  * F-43 – F-49 — the operations board, on one screen.
@@ -120,6 +121,7 @@ export function Operations() {
   const [saving, setSaving] = useState(false);
   const [proofCard, setProofCard] = useState<TaskCard | null>(null);
   const [proof, setProof] = useState<TaskProof | null>(null);
+  const [view, setView] = useState<'board' | 'timeline'>('board');
 
   const load = useCallback(async () => {
     try {
@@ -248,6 +250,10 @@ export function Operations() {
             Every stay creates the work, its window, its checklist and its owner.
           </p>
         </div>
+        <div className="view-toggle" role="group" aria-label="Board view">
+          <button type="button" className={view === 'board' ? 'is-on' : ''} data-testid="view-board" onClick={() => setView('board')}>Board</button>
+          <button type="button" className={view === 'timeline' ? 'is-on' : ''} data-testid="view-timeline" onClick={() => setView('timeline')}>Timeline</button>
+        </div>
         <button
           type="button"
           className="btn btn-primary"
@@ -267,7 +273,9 @@ export function Operations() {
         ))}
       </section>
 
-      <section className="board" data-testid="board">
+      {view === 'timeline' ? <Timeline /> : null}
+
+      <section className={view === 'timeline' ? 'board is-hidden' : 'board'} data-testid="board">
         {board.columns.map((column) => (
           <div className="board-column" key={column.key} data-column={column.key}>
             <header className="board-column-head">

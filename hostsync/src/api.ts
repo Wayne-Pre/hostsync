@@ -22,6 +22,7 @@ import {
 } from './properties.ts';
 import { syncPortfolioFeeds, syncPropertyFeeds } from './ics/sync.ts';
 import { loadBoard } from './operations.ts';
+import { dispatchOverview } from './dispatch.ts';
 import {
   addTaskPhoto,
   assertAssignedTo,
@@ -879,6 +880,12 @@ export async function registerApi(
       api.get('/tasks', async (request) => {
         const portfolio = await requirePortfolio(request.session!.user.id);
         return loadBoard(portfolio.id, todayUTC());
+      });
+
+      // ---- dispatcher metrics and today's table -----------------------------
+      api.get('/dispatch', async (request) => {
+        const portfolio = await requirePortfolio(request.session!.user.id);
+        return dispatchOverview(portfolio.id, todayUTC(), portfolio.name);
       });
 
       // ---- F-47 new task -----------------------------------------------------

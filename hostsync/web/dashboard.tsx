@@ -79,13 +79,37 @@ function statusLabel(status: string): string {
     .join(' ');
 }
 
+interface DispatchRow {
+  id: string;
+  title: string;
+  propertyName: string;
+  checkout: string;
+  checkin: string;
+  assignee: string | null;
+  status: string;
+  tight: boolean;
+}
+
+interface DispatchData {
+  metrics: {
+    turnoversToday: number;
+    tightTurnovers: number;
+    unassigned: number;
+    completedPercent: number;
+  };
+  today: DispatchRow[];
+  summary: { activeCleaners: number; avgTurnaroundMinutes: number };
+}
+
 export function Dashboard() {
   const [data, setData] = useState<DashboardData | null>(null);
+  const [dispatch, setDispatch] = useState<DispatchData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [seriesView, setSeriesView] = useState<'revenue' | 'occupancy'>('revenue');
 
   useEffect(() => {
     getJson<DashboardData>('/api/dashboard').then(setData).catch(() => setError('Could not load the dashboard.'));
+    getJson<DispatchData>('/api/dispatch').then(setDispatch).catch(() => undefined);
   }, []);
 
   if (error) {
@@ -140,6 +164,70 @@ export function Dashboard() {
           </span>
         </article>
       </section>
+
+      {dispatch ? (
+        <section className="panel" aria-labelledby="dispatch-title" data-testid="dispatch-summary">
+          <header className="panel-head">
+            <h2 id="dispatch-title">Today&apos;s operations</h2>
+            <p>The work in front of the cleaners right now.</p>
+          </header>
+          <div className="kpis" aria-label="Today's dispatch numbers">
+            <article className="kpi" data-kpi="turnovers-today">
+              <span className="kpi-label">Turnovers today</span>
+              <strong className="kpi-value">{dispatch.metrics.turnoversToday}</strong>
+            </article>
+            <article className="kpi" data-kpi="tight-turnovers">
+              <span className="kpi-label">Tight turnovers</span>
+              <strong className="kpi-value">{dispatch.metrics.tightTurnovers}</strong>
+              <span className="kpi-note">under 4.5 h</span>
+            </article>
+            <article className="kpi" data-kpi="unassigned">
+              <span className="kpi-label">Unassigned</span>
+              <strong className="kpi-value">{dispatch.metrics.unassigned}</strong>
+            </article>
+            <article className="kpi" data-kpi="completed-pct">
+              <span className="kpi-label">Completed today</span>
+              <strong className="kpi-value">{dispatch.metrics.completedPercent} %</strong>
+            </article>
+          </div>
+          <div className="dispatch-meta">
+            <span>{dispatch.summary.activeCleaners} active cleaners</span>
+            <span>{dispatch.summary.avgTurnaroundMinutes} min average turnaround</span>
+            <a className="btn" href="/operations">Open dispatch board →</a>
+          </div>
+          {dispatch.today.length ? (
+            <table className="table" data-testid="dispatch-today-table">
+              <thead>
+                <tr>
+                  <th scope="col">Property</th>
+                  <th scope="col">Job</th>
+                  <th scope="col">Checkout</th>
+                  <th scope="col">Next check-in</th>
+                  <th scope="col">Cleaner</th>
+                  <th scope="col">Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {dispatch.today.map((row) => (
+                  <tr key={row.id} data-task={row.id}>
+                    <th scope="row">
+                      {row.propertyName}
+                      {row.tight ? <span className="badge-tight">TIGHT</span> : null}
+                    </th>
+                    <td>{row.title}</td>
+                    <td>{windowLabel(row.checkout, row.checkin).split(' · ')[1]?.split('–')[0]}</td>
+                    <td>{windowLabel(row.checkout, row.checkin).split(' · ')[1]?.split('–')[1]}</td>
+                    <td>{row.assignee ?? 'Unassigned'}</td>
+                    <td><span className={`status status-${row.status}`}>{statusLabel(row.status)}</span></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : (
+            <p className="board-empty" style={{ padding: '18px' }}>Nothing booked for today.</p>
+          )}
+        </section>
+      ) : null}
 
       <section className="split">
         <div className="panel" aria-labelledby="dashboard-chart-title">
