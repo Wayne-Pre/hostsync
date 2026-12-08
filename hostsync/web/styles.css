@@ -2261,22 +2261,22 @@ h1,
   padding: 0;
 }
 
-.hero-inner {
-  max-width: 1180px;
+/* One centred column for both the dark band and the paper sections. */
+.hero-inner,
+.landing-body {
+  width: min(1180px, calc(100% - 48px));
   margin: 0 auto;
 }
 
 .hero-block {
   margin: 0;
-  padding: 24px clamp(24px, 5vw, 64px) 56px;
+  padding: 24px 0 56px;
   background: var(--text);
   color: #faf8f5;
 }
 
 .landing-body {
-  max-width: 1180px;
-  margin: 0 auto;
-  padding: 0 clamp(24px, 5vw, 64px) 48px;
+  padding: 0 0 48px;
 }
 
 .hero-block .brand,
