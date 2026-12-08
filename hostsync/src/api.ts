@@ -24,6 +24,17 @@ import { syncPortfolioFeeds, syncPropertyFeeds } from './ics/sync.ts';
 import { loadBoard } from './operations.ts';
 import { dispatchOverview } from './dispatch.ts';
 import {
+  getProfile,
+  agencyPool,
+  inviteCleaner,
+  invitesForCleaner,
+  listDirectory,
+  rankDirectory,
+  respondToInvite,
+  setProfile,
+  setTrusted,
+} from './cleaners.ts';
+import {
   addTaskPhoto,
   assertAssignedTo,
   assignTask,
@@ -390,6 +401,8 @@ export async function registerApi(
           const allowed =
             path === '/api/my-jobs' ||
             /^\/api\/my-jobs\/[^/]+$/.test(path) ||
+            /^\/api\/my-invites(\/[^/]+\/(accept|decline))?$/.test(path) ||
+            path === '/api/cleaners/profile' ||
             /^\/api\/tasks\/[^/]+\/(start|complete|reopen|checklist|photos|proof|issues)$/.test(path);
           if (!allowed) {
             reply.code(403).send({
@@ -1012,6 +1025,86 @@ export async function registerApi(
         return { saved: true };
       });
 
+      // ---- Part 3: cleaner directory, invitations and profile --------------
+      api.get('/cleaners', async (request) => {
+        const session = request.session!;
+        const portfolio = await requirePortfolio(session.user.id);
+        const entries = await listDirectory(portfolio.id, session.user.id);
+        const queryParams = request.query as Record<string, unknown>;
+        const area = typeof queryParams.area === 'string' ? queryParams.area : null;
+        return { cleaners: rankDirectory(entries, area) };
+      });
+
+      api.get('/cleaners/:id/suggestions', async (request) => {
+        const session = request.session!;
+        const portfolio = await requirePortfolio(session.user.id);
+        const entries = await listDirectory(portfolio.id, session.user.id);
+        const area = await queryOne<{ neighbourhood: string | null; city: string | null }>(
+          'select neighbourhood, city from property where id = $1 and portfolio_id = $2',
+          [params(request).id!, portfolio.id]
+        );
+        return {
+          cleaners: rankDirectory(entries, [area?.neighbourhood, area?.city].filter(Boolean).join(' ')),
+        };
+      });
+
+      api.post('/cleaners/invite', async (request) => {
+        const session = request.session!;
+        const portfolio = await requirePortfolio(session.user.id);
+        const input = body(request);
+        const invite = await inviteCleaner({
+          portfolioId: portfolio.id,
+          userId: String(input.userId ?? ''),
+          invitedBy: session.user.id,
+        });
+        return { invite };
+      });
+
+      api.patch('/cleaners/profile', async (request) => {
+        const session = request.session!;
+        const input = body(request);
+        await setProfile({
+          userId: session.user.id,
+          homeArea: typeof input.homeArea === 'string' ? input.homeArea : null,
+          serviceAreas: Array.isArray(input.serviceAreas)
+            ? input.serviceAreas.map(String)
+            : [],
+          available: input.available !== false,
+        });
+        const profile = await getProfile(session.user.id);
+        return {
+          profile: profile
+            ? { homeArea: profile.home_area, serviceAreas: profile.service_areas ?? [], available: profile.available }
+            : null,
+        };
+      });
+
+      api.get('/my-invites', async (request) => {
+        const session = request.session!;
+        if (session.user.accountRole !== 'cleaner') {
+          throw new ForbiddenError('this screen is for field workers');
+        }
+        return { invites: await invitesForCleaner(session.user.id) };
+      });
+
+      api.post('/my-invites/:id/accept', async (request) => {
+        const session = request.session!;
+        if (session.user.accountRole !== 'cleaner') {
+          throw new ForbiddenError('this screen is for field workers');
+        }
+        await respondToInvite(params(request).id!, session.user.id, true);
+        return { accepted: true };
+      });
+
+      api.post('/my-invites/:id/decline', async (request) => {
+        const session = request.session!;
+        if (session.user.accountRole !== 'cleaner') {
+          throw new ForbiddenError('this screen is for field workers');
+        }
+        await respondToInvite(params(request).id!, session.user.id, false);
+        return { declined: true };
+      });
+
       api.post('/tasks/:id/photos', async (request) => {
         const ctx = await taskContext(request);
         if (ctx.membership) await assertAssignedTo(params(request).id!, ctx.membership);
@@ -1185,6 +1278,36 @@ export async function registerApi(
       api.get('/agency', async (request) => {
         const agency = await requireAgencyAdmin(request.session!.user.id);
         return agencyOverview(agency.id);
+      });
+
+      api.get('/agency/cleaners', async (request) => {
+        const agency = await requireAgencyAdmin(request.session!.user.id);
+        return { cleaners: await agencyPool(agency.id) };
+      });
+
+      api.post('/agency/cleaners/invite', async (request) => {
+        const agency = await requireAgencyAdmin(request.session!.user.id);
+        const input = body(request);
+        const agents = await query<{ id: string; portfolio_id: string }>(
+          `select u.id, (select id from portfolio where owner_id = u.id order by created_at limit 1) as portfolio_id
+             from app_user u where u.id = $1 and u.agency_id = $2`,
+          [String(input.agentId ?? ''), agency.id]
+        );
+        const agent = agents[0];
+        if (!agent?.portfolio_id) throw new NotFoundError('agent');
+        const invite = await inviteCleaner({
+          portfolioId: agent.portfolio_id,
+          userId: String(input.userId ?? ''),
+          invitedBy: request.session!.user.id,
+        });
+        return { invite };
+      });
+
+      api.post('/team/:id/trust', async (request) => {
+        const portfolio = await requirePortfolio(request.session!.user.id);
+        const input = body(request);
+        await setTrusted(portfolio.id, params(request).id!, input.trusted === true);
+        return { trusted: input.trusted === true };
       });
 
       api.post('/agency/agents', async (request, reply) => {

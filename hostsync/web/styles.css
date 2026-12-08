@@ -3490,6 +3490,59 @@ textarea {
   margin-left: 8px;
 }
 
+.worker-invite {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.worker-invite small {
+  display: block;
+  color: var(--ink-soft);
+  margin-bottom: 8px;
+}
+
+.timeline-find {
+  margin-top: 18px;
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+
+.timeline-find input {
+  width: 100%;
+  max-width: 320px;
+  padding: 8px 12px;
+  margin: 8px 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font: inherit;
+}
+
+.timeline-directory {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0 0;
+}
+
+.timeline-directory li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.timeline-directory small {
+  display: block;
+  color: var(--ink-soft);
+  font-size: 11px;
+}
+
+.timeline-onteam {
+  color: #2e7d32;
+  font-size: 12px;
+}
+
 /* ---- dispatcher timeline ------------------------------------------------- */
 .view-toggle {
   display: inline-flex;

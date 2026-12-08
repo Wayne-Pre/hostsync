@@ -54,6 +54,13 @@ interface Detail {
   dispatcherPhone: string | null;
 }
 
+interface Invite {
+  id: string;
+  workspace: string;
+  agency: string | null;
+  invitedBy: string | null;
+}
+
 interface SummaryJob {
   id: string;
   title: string;
@@ -218,10 +225,19 @@ export function WorkerToday() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [nextDetail, setNextDetail] = useState<{ propertyAddress: string | null; dispatcherPhone: string | null } | null>(null);
+  const [invites, setInvites] = useState<Invite[]>([]);
+  const [workspaces, setWorkspaces] = useState<Array<{ name: string; workspace: string }>>([]);
 
   const load = useCallback(async () => {
     try {
-      setData(await getJson<{ jobs: { columns: Array<{ tasks: SummaryJob[] }> } }>('/api/my-jobs'));
+      const [jobs, pending, roster] = await Promise.all([
+        getJson<{ jobs: { columns: Array<{ tasks: SummaryJob[] }> }; workspaces: Array<{ name: string; workspace: string }> }>('/api/my-jobs'),
+        getJson<{ invites: Invite[] }>('/api/my-invites'),
+        getJson<{ workspaces: Array<{ name: string; workspace: string }> }>('/api/my-jobs'),
+      ]);
+      setData(jobs);
+      setWorkspaces(roster.workspaces);
+      setInvites(pending.invites);
       setError(null);
     } catch (caught) {
       setError(message(caught, 'Could not load your jobs'));
@@ -268,6 +284,16 @@ export function WorkerToday() {
   const done = jobs.filter((job) => job.status === 'done');
   const next = [...active].sort((a, b) => a.windowStart.localeCompare(b.windowStart))[0];
   const later = next ? active.filter((job) => job.id !== next.id) : active;
+
+  async function respond(invite: Invite, accept: boolean) {
+    try {
+      await sendJson('POST', `/api/my-invites/${invite.id}/${accept ? 'accept' : 'decline'}`);
+      toast(accept ? `You joined ${invite.workspace}` : 'Invitation declined');
+      await load();
+    } catch (caught) {
+      toast(message(caught, 'Could not update that invitation'), 'error');
+    }
+  }
 
   async function start(job: SummaryJob) {
     setBusy(true);
@@ -359,6 +385,36 @@ export function WorkerToday() {
           </ul>
         </section>
       ) : null}
+
+      {invites.length ? (
+        <section className="worker-card" data-testid="worker-invites">
+          <h2>Work invitations</h2>
+          <p className="muted">An agent wants you on their team. You decide.</p>
+          {invites.map((invite) => (
+            <div className="worker-invite" key={invite.id} data-invite={invite.id}>
+              <strong>{invite.workspace}</strong>
+              <small>{invite.agency ?? 'Independent agent'} · from {invite.invitedBy ?? 'an agent'}</small>
+              <div className="worker-next-actions">
+                <button type="button" className="btn btn-primary" data-testid="invite-accept" onClick={() => void respond(invite, true)}>Accept</button>
+                <button type="button" className="btn btn-ghost" onClick={() => void respond(invite, false)}>Decline</button>
+              </div>
+            </div>
+          ))}
+        </section>
+      ) : null}
+
+      <section className="worker-card" data-testid="worker-workspaces">
+        <h2>My workspaces</h2>
+        {workspaces.length ? (
+          <ul className="worker-events">
+            {workspaces.map((entry, index) => (
+              <li key={index}><strong>{entry.workspace}</strong> · as {entry.name}</li>
+            ))}
+          </ul>
+        ) : (
+          <p className="muted">No workspaces yet.</p>
+        )}
+      </section>
     </Frame>
   );
 }

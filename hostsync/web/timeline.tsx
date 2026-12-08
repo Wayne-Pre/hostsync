@@ -32,6 +32,18 @@ interface Assignable {
   active: boolean;
 }
 
+interface DirectoryEntry {
+  userId: string;
+  name: string;
+  homeArea: string | null;
+  trusted: boolean;
+  available: boolean;
+  reliabilityPct: number;
+  inMyRoster: boolean;
+  openJobs: number;
+  workspace: string | null;
+}
+
 const HOURS = Array.from({ length: 24 }, (_, index) => index);
 const DAY_START = 6; // 06:00 – 22:00 is the useful working window
 const DAY_END = 22;
@@ -51,24 +63,28 @@ export function Timeline() {
   const toast = useToast();
   const [board, setBoard] = useState<Board | null>(null);
   const [assignable, setAssignable] = useState<Assignable[]>([]);
+  const [directory, setDirectory] = useState<DirectoryEntry[]>([]);
+  const [areaFilter, setAreaFilter] = useState('');
   const [selected, setSelected] = useState<TaskCard | null>(null);
   const today = new Date().toISOString().slice(0, 10);
 
   const load = useCallback(async () => {
     try {
-      const [b, a] = await Promise.all([
+      const [b, a, d] = await Promise.all([
         getJson<Board>('/api/tasks'),
         getJson<{ members: Assignable[] }>('/api/team/assignable'),
+        getJson<{ cleaners: DirectoryEntry[] }>(`/api/cleaners${areaFilter ? `?area=${encodeURIComponent(areaFilter)}` : ''}`),
       ]);
       setBoard(b);
       setAssignable(a.members);
+      setDirectory(d.cleaners);
       setSelected((current) =>
         current ? b.columns.flatMap((c) => c.tasks).find((t) => t.id === current.id) ?? null : null
       );
     } catch {
       toast('Could not load the timeline', 'error');
     }
-  }, [toast]);
+  }, [toast, areaFilter]);
 
   useEffect(() => {
     void load();
@@ -81,6 +97,16 @@ export function Timeline() {
 
   function loadFor(name: string): number {
     return tasks.filter((task) => task.assignee === name && task.status !== 'done').length;
+  }
+
+  async function inviteCleaner(entry: DirectoryEntry) {
+    try {
+      await sendJson('POST', '/api/cleaners/invite', { userId: entry.userId });
+      toast(`Invitation sent to ${entry.name}`);
+      await load();
+    } catch (caught) {
+      toast(caught instanceof Error ? caught.message : 'Could not invite that cleaner', 'error');
+    }
   }
 
   async function assign(task: TaskCard, name: string) {
@@ -157,6 +183,41 @@ export function Timeline() {
             ))}
           </ul>
         )}
+
+        <div className="timeline-find" data-testid="find-cleaner">
+          <h3>Find a cleaner</h3>
+          <p className="muted">Your roster and your agency&apos;s shared pool. Sorted by area, trust and current load.</p>
+          <input
+            type="search"
+            placeholder="Filter by area, e.g. Karen"
+            aria-label="Filter cleaners by area"
+            data-testid="area-filter"
+            value={areaFilter}
+            onChange={(event) => setAreaFilter(event.target.value)}
+          />
+          {directory.length === 0 ? <p className="muted">No cleaners available yet.</p> : (
+            <ul className="timeline-directory">
+              {directory.map((entry) => (
+                <li key={entry.userId} data-cleaner-id={entry.userId}>
+                  <div>
+                    <strong>{entry.name}{entry.trusted ? ' ✓' : ''}</strong>
+                    <small>
+                      {entry.homeArea ?? 'No area recorded'} · {entry.reliabilityPct}% reliability · {entry.openJobs} open
+                      {entry.inMyRoster ? ' · on your team' : ` · ${entry.workspace ?? 'agency pool'}`}
+                    </small>
+                  </div>
+                  {entry.inMyRoster ? (
+                    <span className="timeline-onteam">On team</span>
+                  ) : (
+                    <button type="button" className="btn" data-testid="invite-cleaner" disabled={!entry.available} onClick={() => void inviteCleaner(entry)}>
+                      {entry.available ? 'Invite' : 'Unavailable'}
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       </aside>
 
       {selected ? (

@@ -202,12 +202,18 @@ export async function createWorkerAccount(input: {
     );
     if (duplicate.rows[0]) throw new ConflictError('that email is already in use');
 
+    // A worker belongs to the same agency as the workspace that issued the
+    // login, so the agency directory can find them for every agent in it.
+    const owner = await client.query<{ agency_id: string | null }>(
+      'select agency_id from portfolio p join app_user u on u.id = p.owner_id where p.id = $1',
+      [input.portfolioId]
+    );
     const created = await client.query<{ id: string }>(
       `insert into app_user (email, password_hash, display_name, is_verified,
-                             onboarding_complete, account_role)
-       values ($1, $2, $3, true, true, 'cleaner')
+                             onboarding_complete, account_role, agency_id)
+       values ($1, $2, $3, true, true, 'cleaner', $4)
        returning id`,
-      [email, hash, existingMember.name]
+      [email, hash, existingMember.name, owner.rows[0]?.agency_id ?? null]
     );
     const userId = created.rows[0]?.id;
     if (!userId) throw new Error('worker account insert returned no row');
