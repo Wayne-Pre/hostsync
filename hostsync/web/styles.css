@@ -2304,7 +2304,7 @@ h1,
 }
 
 .hero-inner .hero {
-  max-width: 980px;
+  max-width: 100%;
   padding: 48px 0 24px;
 }
 
