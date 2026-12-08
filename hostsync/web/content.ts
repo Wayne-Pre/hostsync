@@ -75,3 +75,58 @@ export const STATS: readonly { value: string; label: string }[] = [
   { value: '0 double bookings', label: 'enforced by the database' },
   { value: '3 ways in', label: 'import, manual, direct' },
 ];
+
+/** Short, verifiable promises — each one is true in the shipped product. */
+export const SIGNALS: readonly string[] = [
+  'Append-only ledger',
+  'Integer-cent accounting',
+  'Database-enforced no overlaps',
+  'Frozen owner statements',
+  'Named audit trail',
+  '404 on foreign IDs',
+  'Argon2id passwords',
+  'Nightly SQL backups',
+];
+
+/** Measured facts from the load check and the deployed stack. */
+export const PROOF: readonly { value: string; label: string }[] = [
+  { value: '171 ms', label: 'dashboard p95 with 200 properties' },
+  { value: '16', label: 'Postgres major version' },
+  { value: '30 min', label: 'calendar sync interval' },
+  { value: '100 %', label: 'your data, exportable as SQL' },
+];
+
+export interface Pillar {
+  id: string;
+  label: string;
+  title: string;
+  body: string;
+}
+
+/** The four things a careful operator checks before trusting a system. */
+export const PILLARS: readonly Pillar[] = [
+  {
+    id: 'ledger',
+    label: 'MONEY',
+    title: 'The ledger never forgets',
+    body: 'Every posted entry is append-only. A correction is a reversing entry pointing at the row it cancels — never a silent edit to money already reported.',
+  },
+  {
+    id: 'statements',
+    label: 'OWNERS',
+    title: 'Frozen, then sealed',
+    body: 'An owner statement is built from the current ledger as a draft. Approval snapshots every line; payment seals it. A later expense cannot rewrite a settled number.',
+  },
+  {
+    id: 'isolation',
+    label: 'ACCESS',
+    title: 'Isolation you can verify',
+    body: 'One account, one portfolio. A guessed property id returns 404, not someone else’s data. Guests, money and cleaners never cross workspaces by accident.',
+  },
+  {
+    id: 'proof',
+    label: 'FIELD WORK',
+    title: 'Proof with a name on it',
+    body: 'A cleaner starts the job, ticks the room checklist, adds the required photos and submits a review. Every step carries the worker’s name and a timestamp.',
+  },
+];

@@ -834,6 +834,7 @@ The properties and bookings screens (F-21–F-35) have their own browser test in
 | Cleaner guided flow (Part 1) | **Done** - `/my-jobs` opens on a next-job card with tight badge, directions and dispatcher call; a step-by-step flow (job → room checklist → six proof slots → issue report → review → success) replaces the flat list; the six photo slots are enforced on the server |
 | Dispatcher today + timeline (Part 2) | **Done** - `/api/dispatch` derives today's KPIs, table and summary from the board; the dashboard shows today's operations with tight badges, and `/operations` has a timeline view with property rows, colour-coded blocks, an assign panel showing cleaner load and a job detail sidebar |
 | Cleaner directory (Part 3) | **Done** - migration 025 adds area/trust and cleaner profiles; agents see their roster plus their agency's shared pool with area/trust/load ranking and an area filter; invitations require the cleaner's explicit accept; the agency admin can see the pool and provision a cleaner into an agent's team; one login works across many rosters |
+| Premium landing | **Done** - full-bleed editorial hero with a verifiable system console; trust rail of eight real guarantees; measured proof band; four assurance pillars built on append-only money, frozen statements, 404 isolation and a named audit trail; staggered reveal motion disabled under prefers-reduced-motion |
 | Trust hardening (Part 4) | **Done** - migration 026 binds invites to the exact roster row; `worker-link` sends an invitation instead of silently binding; a shared cleaner cannot have their password reset by one agent; pause counts only active cleaner rosters | 
 | PWA + photos (Part 5) | **Done** - installable 192/512 PNG icons, a service worker that caches the shell but never API calls, guarded JSON parsing, clear photo type/size errors |
 | Demo seed (Part 6) | **Done** - agency jobs get full checklists and the demo cleaner is linked to both agents' rosters |
@@ -858,13 +859,13 @@ The properties and bookings screens (F-21–F-35) have their own browser test in
 `node scripts/selfcheck.mjs` (typecheck → web bundle → migrations → **every** test file, one at a time) ends with:
 
 ```
-ℹ tests 221
-ℹ pass 221
+ℹ tests 225
+ℹ pass 225
 ℹ fail 0
 SELF-CHECK PASSED
 ```
 
-All 77 features (F-01 – F-77) and all 77 contract tests (T-01 – T-77) are covered; the extra 144 assertions are the defect-level tests the original could not ship (constraint races, pricing reproduction, SSRF gates, idempotent sync, honest failure states) plus the Stage 3 exit criteria (append-only ledger, frozen statements, zero-drift reconciliation, real statement detail, effective-dated fees), the HTTPS mail transport used in deployment, and the field-worker access flow.
+All 77 features (F-01 – F-77) and all 77 contract tests (T-01 – T-77) are covered; the extra 148 assertions are the defect-level tests the original could not ship (constraint races, pricing reproduction, SSRF gates, idempotent sync, honest failure states) plus the Stage 3 exit criteria (append-only ledger, frozen statements, zero-drift reconciliation, real statement detail, effective-dated fees), the HTTPS mail transport used in deployment, and the field-worker access flow.
 
 Reproduce it with:
 
