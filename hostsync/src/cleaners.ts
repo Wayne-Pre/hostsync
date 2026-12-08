@@ -172,11 +172,16 @@ export async function inviteCleaner(input: {
   portfolioId: string;
   userId: string;
   invitedBy: string;
+  /** Agency pool invites are scoped; a direct roster invite may cross agencies
+   *  because the cleaner, not the agent, decides whether to accept. */
+  requireSameAgency?: boolean;
+  /** The exact roster row a worker-link invitation belongs to. */
+  memberId?: string;
 }): Promise<Invite> {
   const me = await loadUser(input.invitedBy);
   const candidate = await loadUser(input.userId);
   if (candidate.account_role !== 'cleaner') throw new ValidationError('only a cleaner login can be invited', 'userId');
-  if (me.agency_id === null || candidate.agency_id !== me.agency_id) {
+  if (input.requireSameAgency !== false && (me.agency_id === null || candidate.agency_id !== me.agency_id)) {
     throw new ForbiddenError('that cleaner is not in your agency');
   }
   const duplicate = await queryOne<{ id: string }>(
@@ -197,12 +202,12 @@ export async function inviteCleaner(input: {
     workspace: string;
     agency: string | null;
   }>(
-    `insert into cleaner_invite (portfolio_id, user_id, invited_by)
-     values ($1, $2, $3)
+    `insert into cleaner_invite (portfolio_id, user_id, invited_by, member_id)
+     values ($1, $2, $3, $4)
      returning id, created_at,
        (select name from portfolio where id = $1) as workspace,
-       (select name from agency where id = $4) as agency`,
-    [input.portfolioId, input.userId, input.invitedBy, me.agency_id]
+       (select name from agency where id = $5) as agency`,
+    [input.portfolioId, input.userId, input.invitedBy, input.memberId ?? null, me.agency_id]
   );
   if (!row) throw new Error('invite insert returned no row');
   return {
@@ -321,10 +326,11 @@ export async function respondToInvite(
       id: string;
       portfolio_id: string;
       user_id: string;
+      member_id: string | null;
       status: string;
       expires_at: Date;
     }>(
-      `select id, portfolio_id, user_id, status, expires_at from cleaner_invite
+      `select id, portfolio_id, user_id, member_id, status, expires_at from cleaner_invite
         where id = $1 and user_id = $2 for update`,
       [inviteId, userId]
     );
@@ -349,14 +355,22 @@ export async function respondToInvite(
       'select home_area from cleaner_profile where user_id = $1',
       [userId]
     );
-    const existing = await client.query<{ id: string }>(
-      'select id from team_member where portfolio_id = $1 and user_id = $2',
-      [invite.portfolio_id, userId]
-    );
+    const invitedRow = invite.member_id
+      ? await client.query<{ id: string }>(
+          'select id from team_member where id = $1 and portfolio_id = $2',
+          [invite.member_id, invite.portfolio_id]
+        )
+      : { rows: [] as Array<{ id: string }> };
+    const existing = invitedRow.rows[0]
+      ? invitedRow
+      : await client.query<{ id: string }>(
+          'select id from team_member where portfolio_id = $1 and user_id = $2',
+          [invite.portfolio_id, userId]
+        );
     if (existing.rows[0]) {
       await client.query(
-        'update team_member set active = true, name = $2 where id = $1',
-        [existing.rows[0].id, name]
+        'update team_member set active = true, user_id = $3, name = $2 where id = $1',
+        [existing.rows[0].id, name, userId]
       );
     } else {
       await client.query(

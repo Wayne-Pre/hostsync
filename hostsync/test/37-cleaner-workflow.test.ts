@@ -312,7 +312,17 @@ test('a shared cleaner works for two agencies with one login', async () => {
     payload: { email: workerEmail },
   });
   assert.equal(linked.statusCode, 200, linked.body);
-  assert.equal((linked.json() as { member: { hasAccount: boolean } }).member.hasAccount, true);
+  assert.equal((linked.json() as { pending: boolean }).pending, true, 'linking is an invitation');
+
+  // The cleaner accepts from their own session; no agent can silently bind.
+  const invites = await app.inject({
+    method: 'GET', url: '/api/my-invites', headers: { cookie },
+  });
+  const inviteId = (invites.json() as { invites: Array<{ id: string }> }).invites.at(-1)!.id;
+  const accepted = await app.inject({
+    method: 'POST', url: `/api/my-invites/${inviteId}/accept`, headers: { cookie },
+  });
+  assert.equal(accepted.statusCode, 200, accepted.body);
 
   const created = await app.inject({
     method: 'POST',

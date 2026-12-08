@@ -276,6 +276,20 @@ export async function resetWorkerPassword(input: {
   if (!row) throw new NotFoundError('team member');
   if (!row.user_id) throw new ValidationError('this member has no login yet', 'memberId');
 
+  // A cleaner shared across workspaces must reset their own password via
+  // /forgot-password. One agent must not be able to change a password that
+  // locks the worker out of every other agency at once.
+  const rosters = await queryOne<{ count: number }>(
+    `select count(*)::int as count from team_member
+      where user_id = $1 and active and role = 'cleaner'`,
+    [row.user_id]
+  );
+  if ((rosters?.count ?? 0) > 1) {
+    throw new ConflictError(
+      'this cleaner works for several workspaces — ask them to reset their own password'
+    );
+  }
+
   await query('update app_user set password_hash = $2, force_password_reset = false where id = $1', [
     row.user_id,
     hash,
@@ -306,7 +320,8 @@ export async function setMemberActive(
   // roster. A shared cleaner paused at one agency still works for the others.
   if (row.user_id) {
     const remaining = await queryOne<{ count: number }>(
-      'select count(*)::int as count from team_member where user_id = $1 and active',
+      `select count(*)::int as count from team_member
+        where user_id = $1 and active and role = 'cleaner'`,
       [row.user_id]
     );
     const stillWorking = (remaining?.count ?? 0) > 0;

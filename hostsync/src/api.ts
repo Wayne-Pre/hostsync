@@ -3,6 +3,7 @@ import { query, queryOne } from './db.ts';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from './errors.ts';
 import { addDays, isISODate, nightsBetween, todayUTC } from './dates.ts';
 import { findSession } from './auth/sessions.ts';
+import { normalizeEmail } from './auth/tokens.ts';
 import type { AuthenticatedSession } from './auth/sessions.ts';
 import type { WorkerMembership } from './team.ts';
 import {
@@ -1230,16 +1231,26 @@ export async function registerApi(
         reply.code(201).send({ member });
       });
 
-      // A shared cleaner may already have a login from another agency.
+      // Linking a login from another workspace is an invitation, not a silent
+      // bind. The cleaner accepts from their own phone before the roster row
+      // becomes active — no agent can bind or un-pause someone else's login.
       api.post('/team/:id/worker-link', async (request) => {
         const portfolio = await requirePortfolio(request.session!.user.id);
         const input = body(request);
-        const member = await linkWorkerAccount({
-          memberId: params(request).id!,
+        const email = String(input.email ?? '');
+        const user = await queryOne<{ id: string }>(
+          'select id from app_user where lower(email) = lower($1) and account_role = $2',
+          [normalizeEmail(email), 'cleaner']
+        );
+        if (!user) throw new ValidationError('no cleaner login has that email', 'email');
+        const invite = await inviteCleaner({
           portfolioId: portfolio.id,
-          email: String(input.email ?? ''),
+          userId: user.id,
+          invitedBy: request.session!.user.id,
+          requireSameAgency: false,
+          memberId: params(request).id!,
         });
-        return { member };
+        return { invite, pending: true };
       });
 
       // A manager issues a new password for an existing worker login.

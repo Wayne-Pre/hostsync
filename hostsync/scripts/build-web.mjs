@@ -12,6 +12,7 @@
 import { build } from 'esbuild';
 import { cpSync, mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
+import { spawnSync } from 'node:child_process';
 
 const root = process.cwd();
 const outDir = join(root, 'public');
@@ -38,7 +39,9 @@ const result = await build({
 cpSync(join(root, 'web', 'styles.css'), join(assets, 'app.css'));
 cpSync(join(root, 'web', 'logo.jpeg'), join(assets, 'logo.jpeg'));
 cpSync(join(root, 'web', 'manifest.webmanifest'), join(outDir, 'manifest.webmanifest'));
+cpSync(join(root, 'web', 'sw.js'), join(outDir, 'sw.js'));
 cpSync(join(root, 'web', 'index.html'), join(outDir, 'index.html'));
+spawnSync(process.execPath, [join(root, 'scripts', 'make-icons.mjs')], { cwd: root, stdio: 'ignore' });
 
 const bytes = Object.values(result.metafile.outputs).reduce((sum, output) => sum + output.bytes, 0);
 console.log(`web bundle: ${(bytes / 1024).toFixed(1)} kB -> public/assets/app.js`);

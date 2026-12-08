@@ -16,12 +16,24 @@ export class ApiError extends Error {
 
 async function parse<T>(response: Response): Promise<T> {
   const text = await response.text();
-  const payload = text.length > 0 ? (JSON.parse(text) as Record<string, unknown>) : {};
+  let payload: Record<string, unknown> = {};
+  if (text.length > 0) {
+    try {
+      payload = JSON.parse(text) as Record<string, unknown>;
+    } catch {
+      // A non-JSON error (e.g. a proxy 413 page) must read as a clear failure,
+      // never as a raw syntax error in a toast.
+      if (!response.ok) {
+        throw new ApiError(response.status, 'request_failed', `The server could not complete that request (${response.status})`);
+      }
+      throw new ApiError(response.status, 'bad_response', 'The server sent an unreadable response');
+    }
+  }
   if (!response.ok) {
     throw new ApiError(
       response.status,
       String(payload.error ?? 'request_failed'),
-      String(payload.message ?? 'That did not work'),
+      String(payload.message ?? `That did not work (${response.status})`),
       typeof payload.field === 'string' ? payload.field : undefined
     );
   }

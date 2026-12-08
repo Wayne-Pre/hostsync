@@ -169,8 +169,11 @@ export async function addTaskPhoto(input: {
   }
   const bytes = Buffer.from(input.dataUrl.slice(input.dataUrl.indexOf(',') + 1), 'base64');
   const mime = /^data:image\/(png|jpeg|jpg|webp|gif);base64,/.exec(input.dataUrl)?.[1] ?? 'jpeg';
-  if (bytes.length === 0 || bytes.length > 2_000_000) {
-    throw new ValidationError('a proof photo must be under 2 MB', 'dataUrl');
+  // The JSON body is capped at 2 MiB and base64 expands by ~33%, so the
+  // decoded limit must stay below ~1.5 MB or the request is rejected as 413
+  // before this friendly message can be returned.
+  if (bytes.length === 0 || bytes.length > 1_400_000) {
+    throw new ValidationError('a proof photo must be under 1.4 MB', 'dataUrl');
   }
   const client = await withTransaction(async (tx) => {
     const inserted = await tx.query<{ id: string }>(

@@ -356,6 +356,12 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
   }
 
   // ---- installable phone screen -------------------------------------------
+  app.get('/sw.js', async (_request, reply) => {
+    if (!sendAsset('/sw.js', reply)) {
+      reply.code(404).send({ error: 'not_found', message: 'no service worker' });
+    }
+  });
+
   app.get('/manifest.webmanifest', async (_request, reply) => {
     if (!sendAsset('/manifest.webmanifest', reply)) {
       reply.code(404).send({ error: 'not_found', message: 'no manifest' });

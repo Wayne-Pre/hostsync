@@ -65,7 +65,10 @@ const ASSET_CACHE = new Set([
   '/assets/app.js',
   '/assets/app.css',
   '/assets/logo.jpeg',
+  '/assets/icon-192.png',
+  '/assets/icon-512.png',
   '/manifest.webmanifest',
+  '/sw.js',
 ]);
 
 /**

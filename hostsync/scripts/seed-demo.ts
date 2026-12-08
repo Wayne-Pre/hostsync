@@ -378,6 +378,7 @@ async function main() {
     const monthStart = `${today.slice(0, 7)}-01`;
     let agencyBookings = 0;
     let brianPortfolioId: string | null = null;
+  let graceUserId: string | null = null;
     const agents = [
       {
         name: 'Brian Omondi', email: BRIAN_EMAIL, workspace: 'Brian properties',
@@ -411,6 +412,7 @@ async function main() {
       );
       const agentPortfolioId = pf.rows[0].id;
       if (agent.email === BRIAN_EMAIL) brianPortfolioId = agentPortfolioId;
+      if (agent.email === GRACE_EMAIL) graceUserId = agentUserId;
 
       await client.query(
         `insert into team_member (portfolio_id, name, role, hourly_rate_cents, active)
@@ -456,26 +458,43 @@ async function main() {
           `update property_account set balance_cents = balance_cents + $2 where property_id = $1`,
           [propertyId, gross]
         );
-        await client.query(
+        const agencyTask = await client.query<{ id: string }>(
           `insert into task (property_id, booking_id, kind, title, window_start, window_end,
                              status, assignee, expected_cost_cents, required_photo_categories)
            select $1, $2, 'turnover', $3,
                   ($4::date + p.checkout_time) at time zone p.timezone,
                   ($4::date + p.checkin_time) at time zone p.timezone,
                   'scheduled', 'Otieno Kefa', 350000, $5::jsonb
-             from property p where p.id = $1`,
+             from property p where p.id = $1
+           returning id`,
           [propertyId, b.rows[0].id, `Turnover — ${home}`, addDays(today, 2),
             JSON.stringify(REQUIRED_PHOTO_CATEGORIES)]
         );
+        // Agency jobs need the same checklist as demo jobs or the cleaner
+        // cannot finish them in the guided flow.
+        for (const [position, label] of TURNOVER_ITEMS.entries()) {
+          await client.query(
+            `insert into task_checklist_item (task_id, position, label)
+             values ($1, $2, $3) on conflict (task_id, position) do nothing`,
+            [agencyTask.rows[0]!.id, position + 1, label]
+          );
+        }
         agencyBookings += 1;
       }
     }
 
-    // The worker's single login is linked to the demo roster and Brian's.
+    // The worker's single login is linked to the demo roster and both agents'
+    // rosters. One login, three workspaces, with per-roster pause preserved.
     await client.query(
       `update team_member set user_id = $1
         where portfolio_id = $2 and name = 'Otieno Kefa'`,
       [worker.rows[0].id, brianPortfolioId]
+    );
+    await client.query(
+      `update team_member set user_id = $1
+        where portfolio_id in (select id from portfolio where owner_id = $2)
+          and name = 'Otieno Kefa' and user_id is null`,
+      [worker.rows[0].id, graceUserId]
     );
     await client.query(
       `insert into agency_event (agency_id, actor_id, action, detail)

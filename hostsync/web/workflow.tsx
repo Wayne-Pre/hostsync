@@ -110,6 +110,14 @@ function directions(address: string | null): string | null {
 
 function readPhoto(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
+    if (!/^image\/(png|jpeg|webp)$/.test(file.type)) {
+      reject(new Error('Use a JPG, PNG or WebP photo'));
+      return;
+    }
+    if (file.size > 8_000_000) {
+      reject(new Error('That photo is too large — choose one under 8 MB'));
+      return;
+    }
     const reader = new FileReader();
     reader.onerror = () => reject(new Error('Could not read that photo'));
     reader.onload = () => {
