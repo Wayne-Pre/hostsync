@@ -10,8 +10,8 @@ import { FEATURES, STATS, STEPS } from './content.ts';
 export function Landing() {
   return (
     <div className="landing">
-      <main>
-        <div className="hero-block">
+      <div className="hero-block">
+        <div className="hero-inner">
           <header className="landing-nav">
         <a className="brand" href="/">
           <img className="brand-mark" src="/assets/logo.jpeg" alt="" aria-hidden="true" />
@@ -54,8 +54,10 @@ export function Landing() {
             ))}
           </ul>
         </section>
+        </div>
       </div>
 
+      <main className="landing-body">
         <section className="steps" aria-labelledby="steps-title">
           <h2 id="steps-title">Three steps to a week that holds</h2>
           <ol>

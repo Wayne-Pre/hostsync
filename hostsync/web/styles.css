@@ -2253,16 +2253,30 @@ h1,
 }
 
 /* landing: dark editorial hero and closing panel */
+/* The hero band is full-bleed; its content and the paper sections share a
+   centred column so the two parts line up at every viewport width. */
 .landing {
-  max-width: 1100px;
-  padding: 0 0 48px;
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+.hero-inner {
+  max-width: 1180px;
+  margin: 0 auto;
 }
 
 .hero-block {
-  margin: 0 -24px;
-  padding: 28px 24px 48px;
+  margin: 0;
+  padding: 24px clamp(24px, 5vw, 64px) 56px;
   background: var(--text);
   color: #faf8f5;
+}
+
+.landing-body {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 0 clamp(24px, 5vw, 64px) 48px;
 }
 
 .hero-block .brand,
@@ -2289,8 +2303,13 @@ h1,
   color: var(--accent);
 }
 
+.hero-inner .hero {
+  max-width: 980px;
+  padding: 48px 0 24px;
+}
+
 .hero-block .hero h1 {
-  font-size: clamp(40px, 6vw, 62px);
+  font-size: clamp(40px, 5vw, 64px);
   color: #faf8f5;
 }
 
