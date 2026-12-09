@@ -75,6 +75,10 @@ async function main() {
     );
     const userId = userRow.rows[0].id;
 
+    // The demo owner is the system owner: the console at /admin is part of the
+    // product, so the seeded account has to be able to open it.
+    await client.query('update app_user set is_superadmin = true where id = $1', [userId]);
+
     const portfolioRow = await client.query(
       `insert into portfolio (name, currency, default_management_fee_bps, owner_id, timezone, business_name, business_phone)
        values ('HostSync Demo', 'KES', 1800, $1, 'Africa/Nairobi', 'HostSync Demo', '+254 700 000 000')

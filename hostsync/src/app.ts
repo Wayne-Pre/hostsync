@@ -21,6 +21,7 @@ import { createSession, findSession, revokeSession, SESSION_TTL_DAYS } from './a
 import type { AuthenticatedSession } from './auth/sessions.ts';
 import { sendAsset, sendShell } from './web.ts';
 import { runCalendarSync } from './calendar-sync.ts';
+import { isSuperadmin } from './admin.ts';
 import {
   createTwoFactorChallenge,
   disableTwoFactor,
@@ -149,6 +150,10 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
   app.post('/auth/verify', async (request, reply) => {
     const input = body(request);
     const user = await verifyEmail(input.email, input.code);
+    if (user.signupStatus === 'pending') {
+      reply.code(200).send({ user, pendingApproval: true });
+      return;
+    }
     const session = await createSession(user.id, request.headers['user-agent']);
     setSessionCookie(reply, session.token);
     reply.code(200).send({ user });
@@ -322,6 +327,20 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
   ]) {
     app.get(page, workerPageGuard);
   }
+
+  // The system owner's console is a real guarded page, like the worker screen.
+  app.get('/admin', async (request, reply) => {
+    const session = await currentSession(request);
+    if (!session) {
+      reply.code(302).header('location', '/login').send();
+      return;
+    }
+    if (!(await isSuperadmin(session.user.id))) {
+      reply.code(302).header('location', '/dashboard').send();
+      return;
+    }
+    sendShell(reply);
+  });
 
   // ---- F-09 session guard --------------------------------------------------
   // A signed-out visitor never receives the app shell: the redirect happens at

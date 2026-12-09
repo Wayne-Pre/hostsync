@@ -25,6 +25,19 @@ import { syncPortfolioFeeds, syncPropertyFeeds } from './ics/sync.ts';
 import { loadBoard } from './operations.ts';
 import { dispatchOverview } from './dispatch.ts';
 import {
+  addAllowlist,
+  getPolicy,
+  isSuperadmin,
+  listAllowlist,
+  listUsers,
+  overview as adminOverview,
+  removeAllowlist,
+  requireSuperadmin,
+  setPolicy,
+  setUserDisabled,
+  setUserStatus,
+} from './admin.ts';
+import {
   getProfile,
   agencyPool,
   inviteCleaner,
@@ -894,6 +907,70 @@ export async function registerApi(
       api.get('/tasks', async (request) => {
         const portfolio = await requirePortfolio(request.session!.user.id);
         return loadBoard(portfolio.id, todayUTC());
+      });
+
+      // ---- system owner / superadmin ---------------------------------------
+      api.get('/admin/status', async (request) => {
+        return { isSuperadmin: await isSuperadmin(request.session!.user.id) };
+      });
+
+      api.get('/admin/overview', async (request) => {
+        await requireSuperadmin(request.session!.user.id);
+        return adminOverview();
+      });
+
+      api.get('/admin/users', async (request) => {
+        await requireSuperadmin(request.session!.user.id);
+        return { users: await listUsers() };
+      });
+
+      api.post('/admin/users/:id/approve', async (request) => {
+        await requireSuperadmin(request.session!.user.id);
+        return { user: await setUserStatus(params(request).id!, 'approved', request.session!.user.id) };
+      });
+
+      api.post('/admin/users/:id/reject', async (request) => {
+        await requireSuperadmin(request.session!.user.id);
+        return { user: await setUserStatus(params(request).id!, 'rejected', request.session!.user.id) };
+      });
+
+      api.post('/admin/users/:id/disable', async (request) => {
+        await requireSuperadmin(request.session!.user.id);
+        await setUserDisabled(params(request).id!, true);
+        return { disabled: true };
+      });
+
+      api.post('/admin/users/:id/enable', async (request) => {
+        await requireSuperadmin(request.session!.user.id);
+        await setUserDisabled(params(request).id!, false);
+        return { disabled: false };
+      });
+
+      api.get('/admin/policy', async (request) => {
+        await requireSuperadmin(request.session!.user.id);
+        return getPolicy();
+      });
+
+      api.patch('/admin/policy', async (request) => {
+        await requireSuperadmin(request.session!.user.id);
+        return setPolicy(body(request).mode, request.session!.user.id);
+      });
+
+      api.get('/admin/allowlist', async (request) => {
+        await requireSuperadmin(request.session!.user.id);
+        return { entries: await listAllowlist() };
+      });
+
+      api.post('/admin/allowlist', async (request) => {
+        await requireSuperadmin(request.session!.user.id);
+        const input = body(request);
+        return { entry: await addAllowlist(input.email, input.note, request.session!.user.id) };
+      });
+
+      api.delete('/admin/allowlist/:email', async (request) => {
+        await requireSuperadmin(request.session!.user.id);
+        await removeAllowlist(params(request).email!);
+        return { removed: true };
       });
 
       // ---- dispatcher metrics and today's table -----------------------------

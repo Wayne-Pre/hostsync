@@ -21,7 +21,7 @@ const PAGE_TITLE: Record<string, string> = {
 };
 
 export interface Identity {
-  user: { id: string; email: string; displayName: string | null; isVerified?: boolean };
+  user: { id: string; email: string; displayName: string | null; isVerified?: boolean; isSuperadmin?: boolean };
   portfolio: {
     id: string;
     name: string;
@@ -181,6 +181,11 @@ export function AppShell({ children }: { children: ReactNode }) {
             data-testid="agency-link"
           >
             Agency
+          </a>
+        ) : null}
+        {identity?.user.isSuperadmin ? (
+          <a className="nav-sub nav-sub-owner" href="/admin" data-testid="admin-link">
+            System owner
           </a>
         ) : null}
       </aside>

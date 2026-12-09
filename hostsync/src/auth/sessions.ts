@@ -14,6 +14,8 @@ export interface SessionUser {
   forcePasswordReset: boolean;
   disabled: boolean;
   accountRole: AccountRole;
+  isSuperadmin: boolean;
+  signupStatus: 'pending' | 'approved' | 'rejected';
 }
 
 interface SessionRow {
@@ -27,6 +29,8 @@ interface SessionRow {
   force_password_reset: boolean;
   disabled: boolean;
   account_role: AccountRole;
+  is_superadmin: boolean;
+  signup_status: 'pending' | 'approved' | 'rejected';
 }
 
 export interface Session {
@@ -62,7 +66,7 @@ export async function findSession(token: string): Promise<AuthenticatedSession |
     `select s.id as session_id, s.expires_at,
             u.id as user_id, u.email, u.display_name, u.is_verified,
             u.onboarding_complete, u.force_password_reset, u.disabled,
-            u.account_role
+            u.account_role, u.is_superadmin, u.signup_status
        from session s
        join app_user u on u.id = s.user_id
       where s.token_hash = $1
@@ -89,6 +93,8 @@ export async function findSession(token: string): Promise<AuthenticatedSession |
       forcePasswordReset: row.force_password_reset,
       disabled: row.disabled,
       accountRole: row.account_role ?? 'owner',
+      isSuperadmin: Boolean(row.is_superadmin),
+      signupStatus: row.signup_status ?? 'approved',
     },
   };
 }

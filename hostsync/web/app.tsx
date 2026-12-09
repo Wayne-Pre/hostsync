@@ -18,6 +18,7 @@ import { MyJobs } from './myjobs.tsx';
 import { WorkerToday, WorkerChecklist, WorkerJob, WorkerPhotos, WorkerReview } from './workflow.tsx';
 import { TeamScreen } from './team.tsx';
 import { AgencyScreen } from './agency.tsx';
+import { Admin } from './admin.tsx';
 
 /**
  * The whole router.
@@ -37,6 +38,7 @@ export function App() {
       {path === '/forgot-password' ? <ForgotPassword /> : null}
       {path === '/reset-password' ? <ResetPassword /> : null}
       {path === '/onboarding' ? <Onboarding /> : null}
+      {path === '/admin' ? <Admin /> : null}
       {path === '/my-jobs' ? <WorkerToday /> : null}
       {workerStep(path, 'checklist') ? (
         <WorkerChecklist taskId={workerStep(path, 'checklist')!} />

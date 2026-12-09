@@ -19,6 +19,7 @@
     "stress": "node scripts/stress.mjs",
     "verify:deploy": "node scripts/verify-deployment.mjs",
     "seed:demo": "node scripts/seed-demo.ts",
+    "promote:superadmin": "node scripts/promote-superadmin.ts",
     "sync:calendars": "node scripts/sync-calendars.ts",
     "loadtest": "node scripts/loadtest.ts"
   },

@@ -1,0 +1,27 @@
+name: promote-superadmin
+
+# Run from the Actions tab: supply the email of a verified account. Uses the
+# repository's DATABASE_URL secret, so the connection string is never exposed.
+on:
+  workflow_dispatch:
+    inputs:
+      email:
+        description: 'Verified account email to make superadmin'
+        required: true
+
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install dependencies
+        run: npm ci
+        working-directory: hostsync
+      - name: Promote account
+        working-directory: hostsync
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: npm run promote:superadmin -- "${{ inputs.email }}"

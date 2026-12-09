@@ -112,10 +112,21 @@ Open `/login` on a phone → sign in → land on `/my-jobs`. Start a job, tick t
 
 | Role | Email | Password |
 |---|---|---|
-| Owner / live agency admin | `demo@hostsync.app` | `Demo12345!` |
+| Owner / live agency admin / **system owner** | `demo@hostsync.app` | `Demo12345!` |
 | Agent | `brian@hostsync.app`, `grace@hostsync.app` | `Agent12345!` |
 | Cleaner | `cleaner@hostsync.app` | `Cleaner12345!` |
 | Seeded agency admin (where `seed:demo` runs with a DB URL) | `agency@hostsync.app` | `Agency12345!` |
+
+## 5b. The system owner console (`/admin`)
+
+`demo@hostsync.app` is promoted on every boot by `SUPERADMIN_EMAILS` (default `demo@hostsync.app` in `render.yaml`), so signing in and opening `/admin` works without touching the database. The console shows:
+
+- **Live totals** — accounts, verified emails, accounts waiting for approval, workspaces, properties, stays, open jobs, cleaner logins, posted revenue.
+- **The door** — `Open` (anyone can join), `Approval` (register and verify, but no session until you approve) or `Invite only` (allowlist required), plus the allowlist itself.
+- **The approval queue** — approve or reject each pending account.
+- **Every account** — role, verification, workspaces, joined date; suspend or restore anyone except the owner.
+
+To make a different email the owner, set `SUPERADMIN_EMAILS=you@example.com` in Render (comma-separated), run the *promote-superadmin* GitHub workflow, or `npm run promote:superadmin -- you@example.com` against your own database. The account must exist and be verified first.
 
 ## 6. How it operates under the hood
 

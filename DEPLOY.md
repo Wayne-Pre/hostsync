@@ -58,7 +58,7 @@ git push -u origin main
    - `DATABASE_URL` — the Neon pooled string from step 1
    - `MAIL_API_KEY` — the Resend key
    - `MAIL_FROM` — `HostSync <hostsync@yourdomain.com>`
-4. Create the service. The build runs `npm ci && npm run build:web`; startup runs `node src/server.ts` with `RUN_MIGRATIONS=true`, so all 15 migrations are applied automatically on the first deploy and on every later one.
+4. Create the service. The build runs `npm ci && npm run build:web`; startup runs `node src/server.ts` with `RUN_MIGRATIONS=true`, so every migration is applied automatically on the first deploy and on every later one.
 5. Watch the logs. A healthy start ends with `HostSync ready on http://0.0.0.0:10000`.
 
 Render injects `PORT=10000`; the app already binds `0.0.0.0`.
@@ -74,6 +74,32 @@ Render injects `PORT=10000`; the app already binds `0.0.0.0`.
 3. Render issues a free TLS certificate automatically. Use `https://hostsync.yourdomain.com`.
 
 Leave the `onrender.com` URL in place during setup — it is useful for debugging before DNS propagates.
+
+## 5b. Who gets in — the owner console
+
+`/admin` is the system owner's console. It shows live counts (accounts, verified emails, workspaces, properties, bookings, open jobs, posted revenue), the approval queue, and the door policy:
+
+| Door | What it means |
+| --- | --- |
+| **Open** | Anyone can register and use the product immediately. Use this while testing. |
+| **Approval** | People register and verify, but get no session until you approve them on `/admin`. |
+| **Invite only** | Registration is refused unless the address is on the allowlist. |
+
+There are three supported ways to become the owner, in order of convenience:
+
+1. **Environment (persists across deploys).** Render → *Environment* → add
+   `SUPERADMIN_EMAILS` = your verified email (comma-separated for several). On every boot the app promotes those accounts. This is the recommended setting for the live site.
+2. **GitHub Actions.** *Actions → promote-superadmin → Run workflow* with your verified email. It uses the repository's `DATABASE_URL` secret, so nobody handles the connection string.
+3. **Terminal, against your own database.**
+
+   ```powershell
+   $env:DATABASE_URL = 'postgresql://…'
+   npm run promote:superadmin -- you@example.com
+   ```
+
+The account must exist and be verified first. Promotion is idempotent and never demotes anyone. The seeded demo owner (`demo@hostsync.app`) is promoted automatically by `npm run seed:demo`.
+
+Only a superadmin can read `/api/admin/*`; every other account gets 403, and the `/admin` page redirects to `/dashboard`. The owner cannot be suspended from the console, and an account with `signup_status = 'pending'` is refused a session with `pending_approval`, so an unapproved account cannot use the product even if it has a verified email.
 
 ## 6. Editing and uploading changes
 

@@ -244,13 +244,23 @@ export function Verify() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [resent, setResent] = useState(false);
+  const [pending, setPending] = useState(false);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
     setBusy(true);
     setError(null);
     try {
-      await sendJson('POST', '/auth/verify', { email, code });
+      // Approval mode verifies the address but withholds the session until the
+      // owner approves the account, so the answer has to be read, not assumed.
+      const result = await sendJson<{ pendingApproval?: boolean }>('POST', '/auth/verify', {
+        email,
+        code,
+      });
+      if (result.pendingApproval) {
+        setPending(true);
+        return;
+      }
       toast('Email verified');
       window.location.assign('/onboarding');
     } catch (caught) {
@@ -308,7 +318,13 @@ export function Verify() {
           />
         </div>
         <FormError message={error} />
-        <button className="btn btn-primary btn-block" type="submit" disabled={busy}>
+        {pending ? (
+          <div className="notice notice-ok" role="status">
+            <strong>Your email is verified.</strong> This workspace is invitation-only, so the
+            owner has been asked to approve your account. You can sign in as soon as they do.
+          </div>
+        ) : null}
+        <button className="btn btn-primary btn-block" type="submit" disabled={busy || pending}>
           {busy ? 'Checking…' : 'Verify email'}
         </button>
         <button type="button" className="btn btn-ghost btn-block" onClick={resend}>

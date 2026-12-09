@@ -62,6 +62,20 @@ try {
     `${guard.response.status} -> ${guard.response.headers.get('location')}`
   );
 
+  const adminGuard = await timed('/admin');
+  check(
+    'anonymous /admin redirects to /login',
+    adminGuard.response.status === 302 && adminGuard.response.headers.get('location') === '/login',
+    `${adminGuard.response.status} -> ${adminGuard.response.headers.get('location')}`
+  );
+
+  const adminApi = await timed('/api/admin/overview');
+  check(
+    'anonymous owner API is refused',
+    adminApi.response.status === 401,
+    `${adminApi.response.status}`
+  );
+
   const api = await timed('/api/financials');
   check('anonymous API is refused', api.response.status >= 400 && api.response.status < 500,
     `${api.response.status}`);

@@ -5,6 +5,7 @@ import { assertPasswordAcceptable, hashPassword, verifyPassword } from './passwo
 import { issueOtp, recordAttempt, verifyOtp } from './otp.ts';
 import { revokeAllSessions } from './sessions.ts';
 import { normalizeEmail, randomToken, sha256 } from './tokens.ts';
+import { getPolicy, isAllowedEmail } from '../admin.ts';
 
 const RESET_TTL_MINUTES = 30;
 const LOGIN_WINDOW_MINUTES = 15;
@@ -18,6 +19,8 @@ export interface PublicUser {
   onboardingComplete: boolean;
   forcePasswordReset: boolean;
   accountRole: 'owner' | 'cleaner';
+  isSuperadmin: boolean;
+  signupStatus: 'pending' | 'approved' | 'rejected';
 }
 
 interface UserRow {
@@ -30,6 +33,8 @@ interface UserRow {
   force_password_reset: boolean;
   disabled: boolean;
   account_role?: 'owner' | 'cleaner';
+  is_superadmin?: boolean;
+  signup_status?: 'pending' | 'approved' | 'rejected';
 }
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -43,6 +48,8 @@ function publicUser(row: UserRow): PublicUser {
     onboardingComplete: row.onboarding_complete,
     forcePasswordReset: row.force_password_reset,
     accountRole: row.account_role ?? 'owner',
+    isSuperadmin: Boolean(row.is_superadmin),
+    signupStatus: row.signup_status ?? 'approved',
   };
 }
 
@@ -60,7 +67,8 @@ function requireEmail(value: unknown): string {
 async function findUserByEmail(email: string): Promise<UserRow | null> {
   return queryOne<UserRow>(
     `select id, email, password_hash, display_name, is_verified,
-            onboarding_complete, force_password_reset, disabled, account_role
+            onboarding_complete, force_password_reset, disabled, account_role,
+                  is_superadmin, signup_status
        from app_user where lower(email) = lower($1)`,
     [email]
   );
@@ -69,7 +77,8 @@ async function findUserByEmail(email: string): Promise<UserRow | null> {
 export async function getUserById(id: string): Promise<UserRow> {
   const row = await queryOne<UserRow>(
     `select id, email, password_hash, display_name, is_verified,
-            onboarding_complete, force_password_reset, disabled, account_role
+            onboarding_complete, force_password_reset, disabled, account_role,
+                  is_superadmin, signup_status
        from app_user where id = $1`,
     [id]
   );
@@ -104,6 +113,13 @@ export async function registerUser(
   const email = requireEmail(input.email);
   const password = assertPasswordAcceptable(input.password);
 
+  // The owner can close the door. An unknown address gets the same answer in
+  // invite mode, so the endpoint cannot be used to fish for allowed emails.
+  const policy = await getPolicy();
+  if (policy.mode === 'invite' && !(await isAllowedEmail(email))) {
+    throw new ForbiddenError('signups are invite-only — ask the owner for an invitation');
+  }
+
   const existing = await findUserByEmail(email);
   if (existing) {
     throw new ConflictError('an account with this email already exists — sign in instead');
@@ -118,11 +134,12 @@ export async function registerUser(
   let row: UserRow | null = null;
   try {
     row = await queryOne<UserRow>(
-      `insert into app_user (email, password_hash, display_name)
-       values ($1, $2, $3)
+      `insert into app_user (email, password_hash, display_name, signup_status)
+       values ($1, $2, $3, $4)
        returning id, email, password_hash, display_name, is_verified,
-                 onboarding_complete, force_password_reset, disabled, account_role`,
-      [email, passwordHash, displayName]
+                 onboarding_complete, force_password_reset, disabled, account_role,
+                  is_superadmin, signup_status`,
+      [email, passwordHash, displayName, policy.mode === 'approval' ? 'pending' : 'approved']
     );
   } catch (error) {
     if (
@@ -172,7 +189,8 @@ export async function verifyEmail(emailInput: unknown, code: unknown): Promise<P
     `update app_user set is_verified = true
       where id = $1
       returning id, email, password_hash, display_name, is_verified,
-                onboarding_complete, force_password_reset, disabled, account_role`,
+                onboarding_complete, force_password_reset, disabled, account_role,
+                  is_superadmin, signup_status`,
     [user.id]
   );
   if (!updated) throw new NotFoundError('user');
@@ -230,6 +248,12 @@ export async function authenticate(emailInput: unknown, password: unknown): Prom
   }
   if (!user.is_verified) {
     throw new ForbiddenError('verify your email before signing in', 'email_not_verified');
+  }
+  if (user.signup_status === 'pending') {
+    throw new ForbiddenError('your account is waiting for the owner’s approval', 'pending_approval');
+  }
+  if (user.signup_status === 'rejected') {
+    throw new ForbiddenError('this account was not approved', 'not_approved');
   }
   return user;
 }
@@ -367,7 +391,8 @@ export async function completeOnboarding(
                 display_name = coalesce($3, display_name)
           where id = $1
           returning id, email, password_hash, display_name, is_verified,
-                    onboarding_complete, force_password_reset, disabled, account_role`,
+                    onboarding_complete, force_password_reset, disabled, account_role,
+                  is_superadmin, signup_status`,
         [userId, agency.id, displayName]
       );
       const row = userRow.rows[0];
@@ -409,7 +434,8 @@ export async function completeOnboarding(
               display_name = coalesce($2, display_name)
         where id = $1
         returning id, email, password_hash, display_name, is_verified,
-                  onboarding_complete, force_password_reset, disabled, account_role`,
+                  onboarding_complete, force_password_reset, disabled, account_role,
+                  is_superadmin, signup_status`,
       [userId, displayName]
     );
     const row = userRow.rows[0];

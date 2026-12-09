@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { buildApp } from './app.ts';
 import { startCalendarSync } from './calendar-sync.ts';
+import { promoteEmails } from './admin.ts';
 
 /**
  * The dev/prod entry point.
@@ -19,6 +20,23 @@ if (process.env.RUN_MIGRATIONS === 'true') {
     stdio: 'inherit',
   });
   if (migrated.status !== 0) process.exit(migrated.status ?? 1);
+}
+
+// An owner can nominate superadmin emails through Render's environment; the
+// same accounts are promoted on every boot, so the grant survives a redeploy.
+const ownerEmails = (process.env.SUPERADMIN_EMAILS ?? '')
+  .split(',')
+  .map((entry) => entry.trim())
+  .filter(Boolean);
+if (ownerEmails.length) {
+  try {
+    const promoted = await promoteEmails(ownerEmails);
+    console.log(`superadmin accounts: ${promoted.join(', ') || 'none verified yet'}`);
+  } catch (error) {
+    // A boot must never fail because an optional grant could not be applied;
+    // the owner can retry from the console workflow once the schema is ready.
+    console.error('superadmin promotion skipped:', (error as Error).message);
+  }
 }
 
 const port = Number(process.env.PORT ?? 3000);
