@@ -506,6 +506,23 @@ async function main() {
       [agencyId, adminId, JSON.stringify({ agents: agents.length, properties: agencyBookings })]
     );
 
+    // Everything this seed creates is showcase data. The owner console counts
+    // real accounts and real portfolios only, so this flag is what keeps a demo
+    // stay out of a live revenue number.
+    await client.query(
+      `update app_user set is_demo = true
+        where lower(email) in ('demo@hostsync.app','agency@hostsync.app',
+                               'brian@hostsync.app','grace@hostsync.app','cleaner@hostsync.app')`
+    );
+    await client.query(
+      `update portfolio p set is_demo = true
+         from app_user u where u.id = p.owner_id and u.is_demo`
+    );
+    await client.query(
+      `update agency a set is_demo = true
+        where a.admin_user_id in (select id from app_user where is_demo)`
+    );
+
     return { userId, portfolioId, properties: propertyIds.length, bookings: bookingCount,
       revenue, expenses, statements, agencyBookings };
   });

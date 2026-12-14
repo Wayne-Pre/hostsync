@@ -128,6 +128,17 @@ Open `/login` on a phone → sign in → land on `/my-jobs`. Start a job, tick t
 
 To make a different email the owner, set `SUPERADMIN_EMAILS=you@example.com` in Render (comma-separated), run the *promote-superadmin* GitHub workflow, or `npm run promote:superadmin -- you@example.com` against your own database. The account must exist and be verified first.
 
+## 5c. Demo data never mixes with real data
+
+The seeded showcase (the demo owner, the agency and its agents, the field-worker login) is flagged `is_demo` at the account, workspace and agency level. Consequences:
+
+- **Every number on `/admin` is real-only** — accounts, verified emails, pending approvals, workspaces, properties, stays, open jobs, cleaners, statements and posted revenue. The demo totals are shown separately in one small note, and the demo accounts are hidden from the accounts table until you press *Show demo accounts*.
+- **Real signups** are counted the moment they register; a demo stay can never inflate a live revenue figure.
+- **A demo workspace is labelled** “Demo workspace” in the app header, so nobody mistakes the showcase for their own operation.
+- The flag defaults to `false`, so every real account and workspace — including everything that existed before this change — stays real unless it is one of the seeded demo addresses.
+
+The showcase remains available for demonstrating the product, but it is invisible to the real numbers and clearly labelled wherever it appears.
+
 ## 6. How it operates under the hood
 
 - **Request flow:** browser → server page guard → session cookie check → API hook (cleaners refused on every admin route) → `requirePortfolio()` resolves the workspace by owner → every query filters by `portfolio_id`. Foreign IDs return 404 so existence never leaks.

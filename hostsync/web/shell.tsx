@@ -26,6 +26,7 @@ export interface Identity {
     id: string;
     name: string;
     currency: string;
+    isDemo?: boolean;
     brandLogoUrl?: string | null;
     brandColor?: string | null;
     businessName?: string | null;
@@ -75,6 +76,11 @@ function NavLinks({ pathname, onNavigate }: { pathname: string; onNavigate?: () 
 function IdentityHeader({ identity }: { identity: Identity }) {
   return (
     <div className="identity">
+      {identity.portfolio.isDemo ? (
+        <span className="pill pill-demo" data-testid="demo-pill">
+          Demo workspace
+        </span>
+      ) : null}
       <span className="pill" data-testid="portfolio-pill">
         {portfolioPill(identity)}
       </span>

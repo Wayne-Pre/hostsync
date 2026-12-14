@@ -17,27 +17,33 @@ export interface AdminUser {
   isVerified: boolean;
   signupStatus: string;
   isSuperadmin: boolean;
+  isDemo: boolean;
   disabled: boolean;
   createdAt: string;
   approvedAt: string | null;
   portfolios: number;
 }
 
+export interface AdminTotals {
+  users: number;
+  verified: number;
+  pending: number;
+  cleaners: number;
+  agencies: number;
+  portfolios: number;
+  properties: number;
+  bookings: number;
+  openTasks: number;
+  statements: number;
+  postedRevenueCents: number;
+}
+
 export interface AdminOverview {
   policy: { mode: SignupMode };
-  totals: {
-    users: number;
-    verified: number;
-    pending: number;
-    cleaners: number;
-    agencies: number;
-    portfolios: number;
-    properties: number;
-    bookings: number;
-    openTasks: number;
-    statements: number;
-    postedRevenueCents: number;
-  };
+  /** Real accounts and workspaces only. Demo rows are reported separately. */
+  totals: AdminTotals;
+  /** The seeded showcase, counted on its own so it can never inflate a real number. */
+  demo: AdminTotals;
   signupsLast7Days: number;
   recent: AdminUser[];
 }
@@ -128,13 +134,16 @@ async function userRows(limit?: number): Promise<AdminUser[]> {
   const rows = await query<{
     id: string; email: string; display_name: string | null; account_role: string;
     is_verified: boolean; signup_status: string; is_superadmin: boolean;
+    is_demo: boolean;
     disabled: boolean; created_at: Date; approved_at: Date | null; portfolios: number;
   }>(
     `select u.id, u.email, u.display_name, u.account_role, u.is_verified,
-            u.signup_status, u.is_superadmin, u.disabled, u.created_at, u.approved_at,
-            (select count(*)::int from portfolio p where p.owner_id = u.id) as portfolios
+            u.signup_status, u.is_superadmin, u.is_demo, u.disabled, u.created_at,
+            u.approved_at,
+            (select count(*)::int from portfolio p
+              where p.owner_id = u.id and not p.is_demo) as portfolios
        from app_user u
-      order by u.created_at desc
+      order by u.is_demo asc, u.created_at desc
       ${limit ? 'limit $1' : ''}`,
     limit ? [limit] : []
   );
@@ -146,6 +155,7 @@ async function userRows(limit?: number): Promise<AdminUser[]> {
     isVerified: row.is_verified,
     signupStatus: row.signup_status,
     isSuperadmin: row.is_superadmin,
+    isDemo: row.is_demo,
     disabled: row.disabled,
     createdAt: row.created_at.toISOString(),
     approvedAt: row.approved_at?.toISOString() ?? null,
@@ -161,48 +171,78 @@ function numberOrZero(value: unknown): number {
   return Number(value ?? 0);
 }
 
+interface TotalsRow {
+  users: number; verified: number; pending: number; cleaners: number;
+  agencies: number; portfolios: number; properties: number; bookings: number;
+  open_tasks: number; statements: number; revenue: string | number;
+}
+
+/**
+ * One query, parameterised by the demo flag. Real and demo numbers are the same
+ * definition, so they can never drift apart in what they count.
+ */
+async function totalsFor(demo: boolean): Promise<AdminTotals> {
+  const row = await queryOne<TotalsRow>(
+    `select
+       (select count(*)::int from app_user where is_demo = $1) as users,
+       (select count(*)::int from app_user where is_demo = $1 and is_verified) as verified,
+       (select count(*)::int from app_user
+         where is_demo = $1 and signup_status = 'pending') as pending,
+       (select count(*)::int from app_user
+         where is_demo = $1 and account_role = 'cleaner') as cleaners,
+       (select count(*)::int from agency where is_demo = $1) as agencies,
+       (select count(*)::int from portfolio where is_demo = $1) as portfolios,
+       (select count(*)::int from property pr
+          join portfolio pf on pf.id = pr.portfolio_id
+         where pr.deleted_at is null and pf.is_demo = $1) as properties,
+       (select count(*)::int from booking b
+          join property pr on pr.id = b.property_id
+          join portfolio pf on pf.id = pr.portfolio_id
+         where pf.is_demo = $1) as bookings,
+       (select count(*)::int from task t
+          join property pr on pr.id = t.property_id
+          join portfolio pf on pf.id = pr.portfolio_id
+         where t.status not in ('done', 'cancelled') and pf.is_demo = $1) as open_tasks,
+       (select count(*)::int from statement s
+          join portfolio pf on pf.id = s.portfolio_id
+         where pf.is_demo = $1) as statements,
+       (select coalesce(sum(tx.amount_cents), 0) from transaction tx
+          join portfolio pf on pf.id = tx.portfolio_id
+         where tx.posted and tx.kind = 'credit' and tx.category = 'booking_revenue'
+           and pf.is_demo = $1) as revenue`,
+    [demo]
+  );
+  return {
+    users: numberOrZero(row?.users),
+    verified: numberOrZero(row?.verified),
+    pending: numberOrZero(row?.pending),
+    cleaners: numberOrZero(row?.cleaners),
+    agencies: numberOrZero(row?.agencies),
+    portfolios: numberOrZero(row?.portfolios),
+    properties: numberOrZero(row?.properties),
+    bookings: numberOrZero(row?.bookings),
+    openTasks: numberOrZero(row?.open_tasks),
+    statements: numberOrZero(row?.statements),
+    postedRevenueCents: numberOrZero(row?.revenue),
+  };
+}
+
 export async function overview(): Promise<AdminOverview> {
-  const [policy, totals, recent, last7] = await Promise.all([
+  const [policy, totals, demo, recent, last7] = await Promise.all([
     getPolicy(),
-    queryOne<{
-      users: number; verified: number; pending: number; cleaners: number;
-      agencies: number; portfolios: number; properties: number; bookings: number;
-      open_tasks: number; statements: number; revenue: string | number;
-    }>(
-      `select
-         (select count(*)::int from app_user) as users,
-         (select count(*)::int from app_user where is_verified) as verified,
-         (select count(*)::int from app_user where signup_status = 'pending') as pending,
-         (select count(*)::int from app_user where account_role = 'cleaner') as cleaners,
-         (select count(*)::int from agency) as agencies,
-         (select count(*)::int from portfolio) as portfolios,
-         (select count(*)::int from property where deleted_at is null) as properties,
-         (select count(*)::int from booking) as bookings,
-         (select count(*)::int from task where status not in ('done', 'cancelled')) as open_tasks,
-         (select count(*)::int from statement) as statements,
-         (select coalesce(sum(amount_cents), 0) from transaction
-           where posted and kind = 'credit' and category = 'booking_revenue') as revenue`
-    ),
-    userRows(12),
+    totalsFor(false),
+    totalsFor(true),
+    // The recent list is the real queue; demo rows live on their own shelf.
+    userRows(12).then((users) => users.filter((user) => !user.isDemo)),
     queryOne<{ count: number }>(
-      'select count(*)::int as count from app_user where created_at > now() - interval \'7 days\''
+      `select count(*)::int as count from app_user
+        where not is_demo and created_at > now() - interval '7 days'`
     ),
   ]);
   return {
     policy,
-    totals: {
-      users: numberOrZero(totals?.users),
-      verified: numberOrZero(totals?.verified),
-      pending: numberOrZero(totals?.pending),
-      cleaners: numberOrZero(totals?.cleaners),
-      agencies: numberOrZero(totals?.agencies),
-      portfolios: numberOrZero(totals?.portfolios),
-      properties: numberOrZero(totals?.properties),
-      bookings: numberOrZero(totals?.bookings),
-      openTasks: numberOrZero(totals?.open_tasks),
-      statements: numberOrZero(totals?.statements),
-      postedRevenueCents: numberOrZero(totals?.revenue),
-    },
+    totals,
+    demo,
     signupsLast7Days: numberOrZero(last7?.count),
     recent,
   };

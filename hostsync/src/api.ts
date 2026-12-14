@@ -131,6 +131,8 @@ export interface Portfolio {
   name: string;
   currency: string;
   defaultManagementFeeBps: number;
+  /** True for the seeded showcase; never mixed with a customer's numbers. */
+  isDemo: boolean;
 }
 
 const CALENDAR_MAX_DAYS = 60;
@@ -207,14 +209,15 @@ async function requirePortfolio(userId: string): Promise<Portfolio> {
     name: string;
     currency: string;
     default_management_fee_bps: number;
+    is_demo: boolean;
   }>(
-    `select id, name, currency, default_management_fee_bps
+    `select id, name, currency, default_management_fee_bps, is_demo
        from portfolio where owner_id = $1 order by created_at limit 1`,
     [userId]
   );
   if (!row) {
     throw new ConflictError(
-      'this workspace has no portfolio yet — finish onboarding first'
+      'this workspace has no portfolio yet - finish onboarding first'
     );
   }
   return {
@@ -222,6 +225,7 @@ async function requirePortfolio(userId: string): Promise<Portfolio> {
     name: row.name,
     currency: row.currency,
     defaultManagementFeeBps: row.default_management_fee_bps,
+    isDemo: Boolean(row.is_demo),
   };
 }
 

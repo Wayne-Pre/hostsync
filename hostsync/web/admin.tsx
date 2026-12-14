@@ -19,27 +19,31 @@ interface AdminUser {
   isVerified: boolean;
   signupStatus: string;
   isSuperadmin: boolean;
+  isDemo: boolean;
   disabled: boolean;
   createdAt: string;
   approvedAt: string | null;
   portfolios: number;
 }
 
+interface Totals {
+  users: number;
+  verified: number;
+  pending: number;
+  cleaners: number;
+  agencies: number;
+  portfolios: number;
+  properties: number;
+  bookings: number;
+  openTasks: number;
+  statements: number;
+  postedRevenueCents: number;
+}
+
 interface Overview {
   policy: { mode: 'open' | 'approval' | 'invite' };
-  totals: {
-    users: number;
-    verified: number;
-    pending: number;
-    cleaners: number;
-    agencies: number;
-    portfolios: number;
-    properties: number;
-    bookings: number;
-    openTasks: number;
-    statements: number;
-    postedRevenueCents: number;
-  };
+  totals: Totals;
+  demo: Totals;
   signupsLast7Days: number;
   recent: AdminUser[];
 }
@@ -92,6 +96,9 @@ export function Admin() {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  // The default view is real accounts. Demo rows exist for showing the product
+  // and are never counted above, but the owner can still open the shelf.
+  const [showDemo, setShowDemo] = useState(false);
 
   const load = useCallback(async () => {
     setError(null);
@@ -185,7 +192,9 @@ export function Admin() {
     }
   }
 
-  const pending = users.filter((user) => user.signupStatus === 'pending');
+  const pending = users.filter((user) => user.signupStatus === 'pending' && !user.isDemo);
+  const demoUsers = users.filter((user) => user.isDemo);
+  const visibleUsers = showDemo ? users : users.filter((user) => !user.isDemo);
   const mode = overview?.policy.mode ?? 'open';
 
   return (
@@ -245,7 +254,7 @@ export function Admin() {
             <section className="admin-totals" aria-label="System totals">
               <div className="admin-total admin-total-lead">
                 <strong>{overview.totals.users}</strong>
-                <span>accounts created</span>
+                <span>real accounts</span>
                 <em>+{overview.signupsLast7Days} in the last 7 days</em>
               </div>
               <div className="admin-total">
@@ -283,6 +292,29 @@ export function Admin() {
                 <span>posted revenue</span>
               </div>
             </section>
+
+            {overview.demo.users > 0 ? (
+              <div className="demo-note" role="note">
+                <div>
+                  <strong>Demo data is kept separate.</strong>
+                  <span>
+                    The seeded showcase is excluded from every number above —{' '}
+                    {overview.demo.users} accounts, {overview.demo.properties} properties,{' '}
+                    {overview.demo.bookings} stays, {overview.demo.openTasks} open jobs,{' '}
+                    {money(overview.demo.postedRevenueCents)} revenue. It appears only in the
+                    demo shelf below.
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-xs"
+                  onClick={() => setShowDemo((value) => !value)}
+                  aria-pressed={showDemo}
+                >
+                  {showDemo ? 'Hide demo accounts' : `Show demo accounts (${demoUsers.length})`}
+                </button>
+              </div>
+            ) : null}
 
             <section className="admin-gate" aria-labelledby="gate-title">
               <div className="admin-section-head">
@@ -412,7 +444,9 @@ export function Admin() {
                   <p className="eyebrow">Everyone</p>
                   <h2 id="users-title">Accounts</h2>
                 </div>
-                <p className="admin-current">{users.length} total</p>
+                <p className="admin-current">
+                  {visibleUsers.length} shown{showDemo ? ' (real + demo)' : ' · demo hidden'}
+                </p>
               </div>
               <div className="admin-table-wrap">
                 <table className="admin-table">
@@ -427,12 +461,17 @@ export function Admin() {
                     </tr>
                   </thead>
                   <tbody>
-                    {users.map((user) => (
-                      <tr key={user.id} className={user.disabled ? 'is-disabled' : undefined}>
+                    {visibleUsers.map((user) => (
+                      <tr
+                        key={user.id}
+                        className={user.disabled ? 'is-disabled' : undefined}
+                        data-demo={user.isDemo ? 'true' : undefined}
+                      >
                         <td>
                           <strong>{user.displayName ?? '—'}</strong>
                           <span>{user.email}</span>
                           {user.isSuperadmin ? <em className="tag-owner">OWNER</em> : null}
+                          {user.isDemo ? <em className="tag-demo">DEMO</em> : null}
                         </td>
                         <td>{user.accountRole}</td>
                         <td>

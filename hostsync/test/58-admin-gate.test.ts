@@ -184,6 +184,56 @@ test('invite mode refuses strangers and admits allowlisted addresses', async () 
   await deleteUser(allowed).catch(() => {});
 });
 
+test('demo accounts are excluded from real totals and listed only on their own shelf', async () => {
+  const demo = await signUp(app, mailer, 'DEMO SEPARATION');
+  await query('update app_user set is_demo = true where id = $1', [demo.userId]);
+  await query('update portfolio set is_demo = true where owner_id = $1', [demo.userId]);
+
+  const response = await app.inject({
+    method: 'GET',
+    url: '/api/admin/overview',
+    headers: { cookie: owner.cookie },
+  });
+  const data = response.json() as {
+    totals: { users: number; properties: number };
+    demo: { users: number; portfolios: number };
+  };
+  assert.ok(data.demo.users >= 1, 'the demo account is counted on the demo shelf');
+  assert.ok(data.demo.portfolios >= 1, 'its workspace is demo too');
+
+  const totals = await app.inject({
+    method: 'GET',
+    url: '/api/admin/users',
+    headers: { cookie: owner.cookie },
+  });
+  const users = (totals.json() as {
+    users: Array<{ email: string; isDemo: boolean; portfolios: number }>;
+  }).users;
+
+  // The headline and the shelf are a partition of the same account table.
+  assert.equal(data.totals.users, users.filter((user) => !user.isDemo).length);
+  assert.equal(data.demo.users, users.filter((user) => user.isDemo).length);
+
+  const listed = users.find((user) => user.email === demo.email);
+  assert.ok(listed, 'the owner can still see demo accounts when asked for every account');
+  assert.equal(listed.isDemo, true);
+  assert.equal(listed.portfolios, 0, 'demo workspaces do not count as real workspaces');
+
+  // The workspace itself tells the client that its data is a showcase.
+  const workspace = await app.inject({
+    method: 'GET',
+    url: '/api/portfolio',
+    headers: { cookie: demo.cookie },
+  });
+  assert.equal(workspace.statusCode, 200, workspace.body);
+  assert.equal((workspace.json() as { portfolio: { isDemo: boolean } }).portfolio.isDemo, true);
+
+  // Removing the demo account must not leave a real workspace behind.
+  await query('update app_user set is_demo = false where id = $1', [demo.userId]);
+  await query('update portfolio set is_demo = false where owner_id = $1', [demo.userId]);
+  await deleteUser(demo.email).catch(() => {});
+});
+
 test('the owner cannot be suspended from the console', async () => {
   const users = await app.inject({
     method: 'GET',

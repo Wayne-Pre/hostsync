@@ -4635,6 +4635,15 @@ select:focus-visible {
 .pill-warn { color: var(--accent); border-color: rgba(171, 125, 68, 0.45); }
 .pill-danger { color: var(--danger); border-color: rgba(180, 84, 63, 0.4); }
 
+.pill-demo {
+  color: var(--accent);
+  border: 1px dashed rgba(171, 125, 68, 0.6);
+  background: rgba(171, 125, 68, 0.07);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  font-size: 10px;
+}
+
 .link-danger {
   background: none;
   border: 0;
@@ -4686,6 +4695,42 @@ select:focus-visible {
   text-decoration: underline;
   text-underline-offset: 2px;
   cursor: pointer;
+}
+
+.demo-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin: -18px 0 34px;
+  padding: 14px 16px;
+  border: 1px dashed rgba(171, 125, 68, 0.45);
+  border-radius: 12px;
+  background: rgba(171, 125, 68, 0.04);
+}
+
+.demo-note strong {
+  display: block;
+  font-size: 13px;
+  margin-bottom: 3px;
+}
+
+.demo-note span {
+  display: block;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--muted);
+  max-width: 74ch;
+}
+
+.tag-demo {
+  color: var(--muted) !important;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 2px 6px;
+  margin-left: 6px;
+  background: var(--panel-2);
 }
 
 .admin .notice-danger {

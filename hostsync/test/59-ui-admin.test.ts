@@ -7,7 +7,7 @@
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Page } from 'playwright-core';
-import { closePool } from '../src/db.ts';
+import { closePool, query } from '../src/db.ts';
 import { promoteEmails, setPolicy } from '../src/admin.ts';
 import { deleteUser, signUp } from './api-helpers.ts';
 import type { ApiUser } from './api-helpers.ts';
@@ -16,6 +16,7 @@ import type { UiHarness } from './ui-helpers.ts';
 
 let ui: UiHarness;
 let owner: ApiUser;
+let demoUser: ApiUser;
 let page: Page;
 
 before(async () => {
@@ -23,12 +24,21 @@ before(async () => {
   owner = await signUp(ui.app, mailer, 'OWNER CONSOLE');
   await promoteEmails([owner.email]);
   page = await ui.signedIn(owner);
+
+  // A demo-flagged account makes the separation test deterministic even when
+  // the full demo seed is not part of this run.
+  demoUser = await signUp(ui.app, mailer, 'SHOWCASE');
+  await query('update app_user set is_demo = true where id = $1', [demoUser.userId]);
+  await query('update portfolio set is_demo = true where owner_id = $1', [demoUser.userId]);
 });
 
 after(async () => {
   await setPolicy('open', owner.userId).catch(() => {});
+  await query('update app_user set is_demo = false where id = $1', [demoUser.userId]).catch(() => {});
+  await query('update portfolio set is_demo = false where owner_id = $1', [demoUser.userId]).catch(() => {});
   await ui.close();
   await deleteUser(owner.email).catch(() => {});
+  await deleteUser(demoUser.email).catch(() => {});
   await closePool();
 });
 
@@ -41,7 +51,7 @@ test('the owner console loads with live totals and three door settings', async (
 
   const totals = page.locator('.admin-total');
   assert.ok((await totals.count()) >= 8, 'the console reports the whole system');
-  assert.match(await totals.first().innerText(), /accounts created/i);
+  assert.match(await totals.first().innerText(), /real accounts/i);
 
   const modes = page.locator('.mode-card');
   assert.equal(await modes.count(), 3);
@@ -76,6 +86,38 @@ test('changing the door to Approval sticks and is reported as current', async ()
   // Put the door back so the rest of the suite sees the default.
   await page.locator('.mode-card', { hasText: 'Open' }).click();
   await page.locator('.mode-card.is-active', { hasText: 'Open' }).waitFor();
+});
+
+test('demo accounts stay off the real list until the owner asks for them', async () => {
+  await page.goto('/admin');
+  await page.locator('.admin-totals').waitFor();
+
+  const note = page.locator('.demo-note');
+  await note.waitFor();
+  assert.match(await note.innerText(), /excluded from every number above/i);
+
+  // Default: not one demo row is rendered, although the account exists.
+  assert.equal(await page.locator('tr[data-demo="true"]').count(), 0);
+
+  await note.getByRole('button').click();
+  await page.locator('tr[data-demo="true"]').first().waitFor();
+  assert.ok((await page.locator('tr[data-demo="true"]').count()) >= 1);
+
+  // Put the shelf away again for the remaining checks.
+  await note.getByRole('button').click();
+  await page.waitForFunction(
+    () =>
+      (globalThis as any).document.querySelectorAll('tr[data-demo="true"]').length === 0
+  );
+});
+
+test('a demo workspace is labelled in the app shell', async () => {
+  const demoPage = await ui.signedIn(demoUser);
+  await demoPage.goto('/dashboard');
+  await demoPage.locator('[data-testid="sidebar"]').waitFor();
+  const pill = demoPage.locator('[data-testid="demo-pill"]');
+  await pill.waitFor();
+  assert.match(await pill.innerText(), /Demo workspace/i);
 });
 
 test('a superadmin gets a System owner link in the workspace shell', async () => {
