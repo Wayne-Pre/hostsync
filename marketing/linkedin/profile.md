@@ -10,14 +10,25 @@ Total time: about 25 minutes. Do it in this order, top to bottom.
 
 ## 1. Headline (220 characters max)
 
-Paste exactly this:
+Your live headline today is:
+
+> *Founder @ SMARTEDGE | Helping Small & Mid-Sized Businesses Find Where AI Actually Saves Time & Capital. No Hype, Just Where It Fit*
+
+That is the single biggest reason your HostSync posts get 24–39 impressions. LinkedIn reads your
+headline, About and posts as one signal (the "360Brew" model), and this headline says *AI automation
+for SMEs* while every post says *property operations for agencies*. The feed resolves the conflict by
+showing your posts to AI/marketing people — which is exactly what your analytics confirms: your
+audience skews Founder, 2–10 employees, i.e. your peers, not your buyers.
+
+Paste this instead:
 
 ```
-I help property agencies run bookings, cleaning jobs and owner statements from one place | Founder, HostSync | Nairobi
+I help property agencies run bookings, cleaning jobs and owner statements from one place | Founder, SmartEdge · HostSync | Nairobi
 ```
 
-That is 108 characters. Why it works: it names the customer (property agencies), the three jobs they
-lose hours to, and the city. Nobody searches for "Founder" — they search for the problem.
+That is 128 characters, inside the 220 limit. Why it works: the first 60 characters are the only ones
+most people read, and they now name the customer and the three jobs they lose hours to. SmartEdge is
+still there — it just stops leading, because it is the reason the audience is wrong.
 
 Do not put "Passionate about PropTech" anywhere. It says nothing and it wastes the line that appears
 next to every comment you write.
@@ -53,6 +64,17 @@ Why it works: the first two lines are a specific scene, not a value proposition.
 things a reader can check. "Not finished" buys trust with a small-agency owner who has been sold to
 before. The last line gives one next step and asks a question, so the conversation starts on their
 terms.
+
+Your About today is a SmartEdge agency pitch: *"I founded SmartEdge to bridge that gap with pragmatic,
+zero-hype automation… Instant Lead Capture & Follow-Up… CRM & Sales Automations…"*. It is a good
+pitch for a different buyer. Keep the SmartEdge story in one short paragraph at the **end**, so a
+property owner who clicks your name lands on their problem first:
+
+```
+SmartEdge, my agency, builds HostSync and other automation for Kenyan businesses. HostSync is the
+one I'm focused on, because property operations is where I've seen the same three problems for two
+years straight.
+```
 
 **Do not** put a link in the About. LinkedIn suppresses link-heavy profiles; keep the ask to "send
 me a message".

@@ -15,6 +15,7 @@ every comment and post you publish sends people there.
 | `posts.md` | 12 finished posts: 4 weeks, 3 per week, in the 40/30/20/10 mix | Tue / Wed / Thu, 8:00–9:30 EAT |
 | `carousels.md` | 3 carousel scripts, slide by slide, ready to become PDFs | 1 per week, the Tue or Thu slot |
 | `engagement.md` | Comment formula, 20 comment shapes, who to find, invite notes | 30 minutes every weekday |
+| `targets.md` | The 10 real people to connect with, pulled from your own search, plus today's comment | Once, then reuse |
 | `dm-scripts.md` | 6 DM scripts with the exact cadence to send them | After someone comments or accepts |
 | `tracker.csv` | Posts: one row per post, 24-hour and 7-day numbers | 24 hours after each post, then weekly |
 | `tracker-conversations.csv` | One row per person you are talking to | Every Friday |
