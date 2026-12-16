@@ -70,6 +70,8 @@ personal number; the reception a mass message gets is the reception your brand g
 | `targeting.md` | Where to find them: Maps/Airbnb/Instagram/LinkedIn search strings, and the daily list routine |
 | `objections.md` | The six things they will say, and the honest answer to each |
 | `tracker.csv` | One row per person, from first message to booked setup |
+| `leads/MASTER-leads.xlsx` | The live lead list — every real business found on Google Maps, Google Places and BusinessList.co.ke, tiered A/B/C, with a `wa_chat_link` per mobile number |
+| `leads/README.md` | Columns, tiers, sources and the daily routine for working the list |
 
 ---
 
