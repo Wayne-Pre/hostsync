@@ -13,6 +13,8 @@
 
 **Rebuild with** `node marketing/outreach/merge-leads.mjs` (dedupes by phone, re-tiers, rewrites both master files).
 
+**Batches:** `node marketing/outreach/make-batches.mjs` splits the master into opener batches in `../batches/` — see `../batches/README.md` for the wave plan (which opener on which leads).
+
 ---
 
 ## Columns

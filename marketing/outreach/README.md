@@ -103,11 +103,13 @@ short note on why it works.
 |---|---|
 | `scripts.md` | All 10 openers with their own follow-up sequences, reply handling, email, cold call, voice note rules |
 | `research.md` | The evidence behind the scripts: sources, numbers, structure, wording, what was deliberately left out |
+| `batches/` | The opener batch plan: 5 waves with lead files ready to work, plus a leftover Tier A file. Start with `batches/README.md` and `batch-01-opener-1-turnover.csv` |
 | `targeting.md` | Where to find them: Maps/Airbnb/Instagram/LinkedIn search strings, and the daily list routine |
 | `objections.md` | The six things they will say, and the honest answer to each; the 15-minute setup runbook |
 | `tracker.csv` | One row per person, from first message to booked setup (includes `opener` column) |
 | `assets/*.pdf` | The one-page checklists and one-pager the follow-ups attach (`assets/src/` has editable HTML) |
 | `leads/MASTER-leads.xlsx` | The live lead list — every real business found on Google Maps, Google Places and BusinessList.co.ke, tiered A/B/C, with a `wa_chat_link` per mobile number |
+| `batches/README.md` | Which leads go to which opener: 5 waves (100 + 78 + 100 + 65 + 100) with ready-to-work CSVs and `batches.xlsx` |
 | `leads/README.md` | Columns, tiers, sources and the daily routine for working the list |
 
 ---
