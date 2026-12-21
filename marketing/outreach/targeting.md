@@ -54,8 +54,8 @@ Hashtags and location tags, sorted by **Recent**, not Top:
 #staycation nairobi #serviced apartments kenya
 ```
 
-Then: reply to a **story** (a check-in, a turnover, a new unit) using `scripts.md` §4. Do not DM cold
-first — a reply to a story is read, a cold DM sits in Requests.
+Then: reply to a **story** (a check-in, a turnover, a new unit) using `scripts.md` §10 (Opener 8 —
+Instagram story reply). Do not DM cold first — a reply to a story is read, a cold DM sits in Requests.
 
 ## 4. LinkedIn — as a directory, not a channel
 
@@ -83,8 +83,8 @@ furniture packages Nairobi Airbnb
 letting agents Nairobi short let
 ```
 
-Script: `scripts.md` §7. Ask one question: *"Which agencies do you chase for access every Saturday?"*
-Whoever they name is your next call.
+Script: `scripts.md` §9 (Opener 7 — Channel partner). Ask one question: *"Which agencies do you chase
+for access every Saturday?"* Whoever they name is your next call.
 
 ---
 
@@ -94,8 +94,11 @@ Ten minutes, once, at the start of each day:
 
 1. Pick **one** area (Kilimani, Nyali, Diani, Naivasha — rotate).
 2. Add **10 new names** from Maps/Airbnb to `tracker.csv`, with units and WhatsApp number.
-3. Send **10 openers** (`scripts.md` §1) — by hand, one at a time.
-4. Work the **day-2 and day-5 rows** already in the tracker: voice notes and the checklist.
+3. Send **10 openers** — pick the matching opener for each lead from `scripts.md` §3–§9 (WhatsApp) or
+   §10–§12 (Instagram, LinkedIn, Founder Card), by hand, one at a time. Log the `opener` in
+   `tracker.csv`.
+4. Work the **day-2 and day-5 rows** already in the tracker: that opener's voice note and matching
+   checklist.
 5. Update every reply in the tracker the same day, while you remember the objection.
 
 **Targets at 30 days:** 300 names · ~90 replies (30% is realistic for a local, specific WhatsApp

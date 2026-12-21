@@ -40,7 +40,7 @@
 
 - Every row is a **real business** that **published a phone number** on Google Maps, Google local listings, or BusinessList.co.ke.
 - Nothing is guessed: no invented emails, no scraped-number spray. If a column is blank, the source did not publish it.
-- `+2547…` / `+2541…` are mobile numbers — in Kenya those are WhatsApp-reachable and are the channel in `scripts.md` §1. Landlines (`+25420…`, `+25441…`, `+25442…`) are not WhatsApp; use the call script or look for a mobile on their site.
+- `+2547…` / `+2541…` are mobile numbers — in Kenya those are WhatsApp-reachable and are the channel in `scripts.md` §3–§9 (the WhatsApp openers). Landlines (`+25420…`, `+25441…`, `+25442…`) are not WhatsApp; use the call script or look for a mobile on their site.
 - Duplicate phones are merged; the first-seen name wins.
 
 ## Tier counts (after merge)
@@ -55,14 +55,14 @@
 
 Source split: BusinessList.co.ke 765 · Google Maps 303 (with phone) · Google Places 56.
 
-ALL 247 Tier A and 450 Tier B rows are on mobile numbers (+2547 / +2541) — WhatsApp-reachable, which is the channel in `scripts.md` §1. Re-run `node marketing/outreach/merge-leads.mjs` any time a raw file changes; it dedupes by phone, re-tiers and rewrites both master files.
+ALL 247 Tier A and 450 Tier B rows are on mobile numbers (+2547 / +2541) — WhatsApp-reachable, which is the channel in `scripts.md` §3–§9 (the WhatsApp openers). Re-run `node marketing/outreach/merge-leads.mjs` any time a raw file changes; it dedupes by phone, re-tiers and rewrites both master files.
 
 ## How to work the list (daily, 10–15 messages)
 
 1. Filter `tier = A` first. Those are operators in the exact business.
-2. Open `wa_chat_link`, send the opener from `marketing/outreach/scripts.md` §1 with the area or name filled in.
-3. Log the row in `marketing/outreach/tracker.csv`.
-4. When Tier A is exhausted, move to Tier B and use the partner scripts (`scripts.md` §7).
+2. Open `wa_chat_link`, pick the opener that matches the lead (`marketing/outreach/scripts.md` §3–§9) and fill in the area/property/units.
+3. Log the row in `marketing/outreach/tracker.csv` (including the `opener` you used).
+4. When Tier A is exhausted, move to Tier B and use the partner script (`scripts.md` §9 — Opener 7).
 5. Tier C is a reserve list; verify it's a property business before spending a message.
 
 ## Sources & limits

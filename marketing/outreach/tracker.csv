@@ -1,2 +1,2 @@
-name,agency_or_property,area,units,channels,phone_or_handle,source,first_touch,last_touch,touches,replied,reply_summary,objection,setup_booked,status,next_action,next_date,notes
-,,,,,,,,,,,,,,,,,
+name,agency_or_property,area,units,channels,phone_or_handle,source,opener,first_touch,last_touch,touches,replied,reply_summary,objection,setup_booked,status,next_action,next_date,notes
+,,,,,,,,,,,,,,,,,,
