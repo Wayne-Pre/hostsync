@@ -123,20 +123,19 @@ ten days is the smallest version that still gives the follow-ups a chance to wor
 ### Day 0 — WhatsApp text
 
 ```
-Hi [Name], Cephas here. I saw your [property name] place in [area] on Airbnb.
+Hi [Name], I'm Cephas from HostSync in Nairobi. I saw your [property name] Airbnb listing in [area].
 
-Quick question: on a back-to-back day, who makes sure the turnover actually happens?
+Quick question: who handles the cleaning between guests on a back-to-back day?
 
-If it's not your thing, just tell me and I'll leave it.
+If it's not useful, just say so and I'll leave it.
 ```
 
-*Why:* one specific listing, one question about their Tuesday, one easy out. It silently points at the
-thing that loses them money without naming a product.
+*Why:* says who you are, where you found them, and what you want — in one breath. Then one question, then an easy out.
 
 ### Day 2 — WhatsApp voice note
 
 ```
-"Hi [Name], Cephas — I texted you about the turnover at [property name]. I'll keep this short.
+"Hi [Name], Cephas — I texted you about the cleaning between guests at [property name]. I'll keep this short.
 
 On a back-to-back day, the cleaning side is usually where it breaks: guest out at ten, next one in at
 two, and the job lives in a group chat with no name and no deadline on it.
@@ -183,15 +182,14 @@ feelings either way.
 ### Day 0 — WhatsApp text
 
 ```
-Hi [Name] — Cephas. I saw [Agency] lists [number] places in [area] on [Airbnb + Booking.com].
+Hi [Name], I'm Cephas from HostSync in Nairobi. I saw [Agency] lists places on Airbnb and Booking.com in [area].
 
-Quick one: have the same nights ever sold twice across your channels?
+Quick question: has the same night ever sold twice across your channels?
 
-If it's not relevant, just say so and I'll leave it.
+If not relevant, just say so and I'll leave it.
 ```
 
-*Why:* "have the same nights ever sold twice?" is a question they can answer in one word, and the
-admission costs them nothing. No claim about what "most agencies" do.
+*Why:* says who you are, where you found them, and what you want — in one breath. Then one question, then an easy out.
 
 ### Day 2 — WhatsApp voice note
 
@@ -240,16 +238,14 @@ listings mention "managed by".
 ### Day 0 — WhatsApp text
 
 ```
-Hi [Name], Cephas from Nairobi. I'm building HostSync for property agencies — the month-end owner
-statement is one of the things I'm fixing.
+Hi [Name], I'm Cephas from HostSync in Nairobi. I saw [Agency] manages short-let properties in [area].
 
-How long does yours take you — an afternoon, or closer to a full day?
+Quick question: who puts together your owner statements at the end of the month?
 
-If it's not your thing, just say so and I'll leave it.
+If not useful, just say so and I'll leave it.
 ```
 
-*Why:* a number question ("an afternoon, or a full day?") is easy to answer and tells you whether
-they're small enough for a fast setup. "I'm building" is honest — no invented client list.
+*Why:* says who you are, where you found them, and what you want — in one breath. Then one question, then an easy out.
 
 ### Day 2 — WhatsApp voice note
 
@@ -299,12 +295,14 @@ Instagram, Booking.com).
 ### Day 0 — WhatsApp text
 
 ```
-Hi [Name], Cephas here. Saw your new [property/area] listing go up on [Airbnb/Instagram].
+Hi [Name], I'm Cephas from HostSync in Nairobi. I saw your new [property/area] listing go up on [Airbnb/Instagram].
 
-Quick question: who's handling the turnovers while it's still new?
+Quick question: who handles the cleaning between guests while it's still new?
 
-If it's not your thing, just say so and I'll leave it.
+If not useful, just say so and I'll leave it.
 ```
+
+*Why:* says who you are, where you found them, and what you want — in one breath. Then one question, then an easy out.
 
 ### Day 2 — WhatsApp voice note
 
@@ -353,20 +351,21 @@ it. Either way, good luck with the listing.
 ### Day 0 — WhatsApp text
 
 ```
-Hi [Name], Cephas here. Saw [Agency] manages around [number] units in [area].
+Hi [Name], I'm Cephas from HostSync in Nairobi. I saw [Agency] manages around [number] units in [area].
 
-Quick question: when a guest checks out and the next one lands the same day, who makes sure the
-cleaner knows?
+Quick question: when a guest checks out and the next one lands the same day, who tells the cleaner?
 
-If it's not your thing, just say so and I'll leave it.
+If not useful, just say so and I'll leave it.
 ```
+
+*Why:* says who you are, where you found them, and what you want — in one breath. Then one question, then an easy out.
 
 ### Day 2 — WhatsApp voice note
 
 ```
 "Hi [Name], Cephas — I texted about [number] units in [area].
 
-Past a handful of units, the turnover is usually where the day breaks: guest out at ten, next one in
+Past a handful of units, the cleaning between guests is usually where the day breaks: guest out at ten, next one in
 at two, and the job lives in a group chat with no owner.
 
 I'm building HostSync so every arrival becomes a job with a name, a time and photos before it's marked
@@ -409,12 +408,12 @@ reception; a specific question gets forwarded.
 ### Day 0 — WhatsApp text
 
 ```
-Hi [Name], is [Agency] still managing [property name]? I'm Cephas — I build operations software for
-short-let agencies in Nairobi.
+Hi [Name], I'm Cephas from HostSync in Nairobi. I saw [Agency] is still managing [property name].
 
-I'd like to speak to whoever handles the cleaning schedules. If I've got the wrong number, just tell
-me and I'll leave it.
+Who at [Agency] handles cleaning schedules? If I've got the wrong number, just tell me.
 ```
+
+*Why:* says who you are, where you found them, and what you want — in one breath. Then one question, then an easy out.
 
 ### Day 2 — WhatsApp text (no voice note for a gatekeeper)
 
@@ -452,19 +451,21 @@ about it if a referral turns into a setup".
 ### Day 0 — WhatsApp text
 
 ```
-Hi [Name], Cephas — I build the cleaning-job side for short-let agencies in Nairobi.
+Hi [Name], I'm Cephas from HostSync in Nairobi. I build the cleaning-job side for short-let agencies.
 
-You probably see which agencies are chasing cleaners at 10am. If a client keeps missing turnovers,
-would you be open to introducing me? The job still comes to you — it just arrives with a date, a time
-and photos.
+You probably see which agencies are chasing cleaners at 10am. If a client keeps missing cleanings between guests, would you be open to introducing me?
+
+The job still comes to you — it just arrives with a date, a time and photos.
 ```
+
+*Why:* says who you are, where you're from, and what you want — in one breath. Then one question, then how it works for them.
 
 ### Day 2 — WhatsApp voice note
 
 ```
 "Hi [Name], Cephas — I texted about introductions. To be clear, I'm not asking you to sell anything.
 
-When a client of yours complains about a missed turnover or a double booking, I'd just like the chance
+When a client of yours complains about a missed cleaning between guests or a double booking, I'd just like the chance
 to show them a cleaner schedule that actually holds.
 
 If a referral turns into a setup, we can talk about a referral fee then. If not, no problem — the job
@@ -486,7 +487,7 @@ Attach `assets/hostsync-one-pager.pdf`.
 
 ```
 [Name], I'll leave it here so I'm not crowding you. If a client ever complains about a missed
-turnover, just forward my number. That's all.
+cleaning between guests, just forward my number. That's all.
 
 If it's not something you'd do, reply 1 and I'll stop. Either way, thanks for reading.
 ```
@@ -501,11 +502,12 @@ not a cold DM. A story reply is read; a cold DM sits in Requests.
 ### Day 0 — reply to the story
 
 ```
-Cephas here — saw your story. That [property/area] one looks like a back-to-back day — 10am out,
-2pm in.
+Cephas here — I'm Cephas from HostSync in Nairobi. I saw your story. That [property/area] one looks like a back-to-back day — 10am out, 2pm in.
 
-Quick question: who handles the turnover between guests?
+Quick question: who handles the cleaning between guests?
 ```
+
+*Why:* says who you are, where you found them, and what you want — in one breath. Then one question.
 
 *Why:* it references what they just posted, so it cannot be mistaken for a bulk message, and the
 "10am out, 2pm in" line proves you know their day. One question.
@@ -513,7 +515,7 @@ Quick question: who handles the turnover between guests?
 ### Day 2 — Instagram DM (text)
 
 ```
-Hi [Name], Cephas — I replied to your story about [property]. On a back-to-back day, the turnover
+Hi [Name], Cephas — I replied to your story about [property]. On a back-to-back day, the cleaning between guests
 usually lives in a group chat with no name on it.
 
 I'm building HostSync to make every arrival a job with photos before it's done. If useful, I'll set up
@@ -556,9 +558,12 @@ Hi [Name] — saw your post on [topic]. I'm building HostSync for short-let agen
 ### Day 0 — LinkedIn DM after they accept
 
 ```
-Hi [Name] — saw [Agency] manages short-lets in [area]. On back-to-back days, the turnover is usually
-where it breaks. How do you handle it today?
+Hi [Name], I'm Cephas from HostSync in Nairobi. I saw [Agency] manages short-lets in [area].
+
+Quick question: on back-to-back days, who handles the cleaning between guests?
 ```
+
+*Why:* says who you are, where you found them, and what you want — in one breath. Then one question. LinkedIn is a conversation, not a to-do list.
 
 *Why:* ~27 words, one question, observation → insight → question. LinkedIn is a conversation, not a
 to-do list.
@@ -574,7 +579,7 @@ myself, 15 minutes, no charge. What do you use now to schedule cleans?"
 ### Day 5 — checklist offer
 
 ```
-Hi [Name] — I put together a one-page checklist for back-to-back turnovers. Want me to send it over?
+Hi [Name] — I put together a one-page checklist for cleaning between guests. Want me to send it over?
 ```
 
 If yes: ask for WhatsApp or email, or send the PDF in the chat. No link.
@@ -600,18 +605,19 @@ for their honest take, not pitching.
 ### Day 0 — DM / email
 
 ```
-Hi [Name] — Cephas here, building HostSync for short-let agencies. Saw [Agency] manages [number]
-units in [area] and I'd value your honest take.
+Hi [Name], I'm Cephas from HostSync in Nairobi. I saw [Agency] manages [number] units in [area] and I'd value your honest take.
 
-On a back-to-back day, what breaks first — the cleaning, the keys, or the owner statement?
+On a back-to-back day, what breaks first — the cleaning between guests, the keys, or the owner statement?
 
-Not sure it's a fit yet; just learning where it hurts. One line back is plenty.
+Not sure it's a fit yet; just trying to learn where it hurts. One line back is plenty.
 ```
+
+*Why:* says who you are, where you found them, and what you want — in one breath. Then one question, then an easy out.
 
 ### Day 2 — follow-up
 
 ```
-Hi [Name] — one more question if you have a second: is the turnover something you'd want fixed, or is
+Hi [Name] — one more question if you have a second: is the cleaning between guests something you'd want fixed, or is
 it already under control? Not pitching, just trying to learn where it hurts.
 ```
 
@@ -655,7 +661,7 @@ operators here. If it's not relevant, just tell me and I'll leave it.
 I'm building HostSync — one calendar that refuses double bookings, a cleaning job for every arrival
 with photos before it's marked done, and an owner statement from the same records.
 
-I'm not sure it's a fit for you yet. Can I ask one thing: who handles turnovers today?
+I'm not sure it's a fit for you yet. Can I ask one thing: who handles the cleaning between guests today?
 ```
 
 ### "We have a group chat / a cleaner handles it."
@@ -671,7 +677,7 @@ Can I ask: when a cleaner says a flat is done and the guest says it isn't, what 
 
 ```
 Good — keep it. I'm not trying to replace your channel manager; that's the bookings side. The gap I
-work on is after the booking: the turnover nobody owns, and the owner statement rebuilt by hand.
+work on is after the booking: the cleaning between guests nobody owns, and the owner statement rebuilt by hand.
 
 Does your current setup create the cleaning job automatically when a stay is confirmed?
 ```
@@ -679,7 +685,7 @@ Does your current setup create the cleaning job automatically when a stay is con
 ### "Send me info."
 
 ```
-No problem. So I don't send you something irrelevant — is the turnover something you'd want fixed, or
+No problem. So I don't send you something irrelevant — is the cleaning between guests something you'd want fixed, or
 is it already under control?
 ```
 
@@ -716,7 +722,7 @@ Out of interest, what's the plan at five? That's the point where the group chat 
 ### "Not interested."
 
 ```
-No problem at all — thanks for telling me. I'll leave it. If a missed turnover ever becomes a headache,
+No problem at all — thanks for telling me. I'll leave it. If a missed cleaning ever becomes a headache,
 you know where I am.
 ```
 
