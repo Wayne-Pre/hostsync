@@ -115,6 +115,18 @@ export function Properties() {
     void load();
   }, [load]);
 
+  useEffect(() => {
+    if (!showForm && !panelOpen) return;
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        setShowForm(false);
+        setPanelOpen(false);
+      }
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showForm, panelOpen]);
+
   function startAdd() {
     setEditing(null);
     setForm({ ...EMPTY_FORM });
@@ -344,16 +356,37 @@ export function Properties() {
       )}
 
       {showForm ? (
-        <section className="panel" aria-labelledby="property-form-title" data-testid="property-form">
-          <header className="panel-head">
-            <h2 id="property-form-title">{editing ? `Edit ${editing.name}` : 'Add a property'}</h2>
-            <p>Everything the card shows comes from these fields.</p>
-          </header>
-          <div className="settings-form">
+        <>
+          <div className="sheet-overlay" onClick={() => setShowForm(false)} />
+          <section
+            className="dialog-card"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="property-form-title"
+            data-testid="property-form"
+          >
+            <header className="dialog-head">
+              <div>
+                <h2 className="dialog-title" id="property-form-title">
+                  {editing ? `Edit ${editing.name}` : 'Add a property'}
+                </h2>
+                <p className="cell-note">Everything the card shows comes from these fields.</p>
+              </div>
+              <button
+                type="button"
+                className="btn btn-ghost"
+                aria-label="Close"
+                onClick={() => setShowForm(false)}
+              >
+                ✕
+              </button>
+            </header>
+            <div className="settings-form">
             <div className="field">
               <label htmlFor="p-name">Name</label>
               <input
                 id="p-name"
+                autoFocus
                 value={form.name}
                 onChange={(event) => setForm({ ...form, name: event.target.value })}
               />
@@ -528,24 +561,46 @@ export function Properties() {
               </select>
             </div>
           </div>
-          <div className="panel-foot">
-            <button type="button" className="btn btn-primary" onClick={save}>
-              {editing ? 'Save changes' : 'Add property'}
-            </button>
-            <button type="button" className="btn btn-ghost" onClick={() => setShowForm(false)}>
-              Cancel
-            </button>
-          </div>
-        </section>
+            <div className="panel-foot">
+              <button type="button" className="btn btn-primary" onClick={save}>
+                {editing ? 'Save changes' : 'Add property'}
+              </button>
+              <button type="button" className="btn btn-ghost" onClick={() => setShowForm(false)}>
+                Cancel
+              </button>
+            </div>
+          </section>
+        </>
       ) : null}
 
       {panelOpen ? (
-        <section className="panel" aria-labelledby="feed-title">
-          <header className="panel-head">
-            <h2 id="feed-title">Calendar link and account</h2>
-            <p>The link is saved on the property, so you can refresh it any time.</p>
-          </header>
-          <div className="settings-form">
+        <>
+          <div className="sheet-overlay" onClick={() => setPanelOpen(false)} />
+          <section
+            className="dialog-card"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="feed-title"
+          >
+            <header className="dialog-head">
+              <div>
+                <h2 className="dialog-title" id="feed-title">
+                  Calendar link and account
+                </h2>
+                <p className="cell-note">
+                  The link is saved on the property, so you can refresh it any time.
+                </p>
+              </div>
+              <button
+                type="button"
+                className="btn btn-ghost"
+                aria-label="Close"
+                onClick={() => setPanelOpen(false)}
+              >
+                ✕
+              </button>
+            </header>
+            <div className="settings-form">
             <div className="field">
               <label htmlFor="feed-url">Calendar link</label>
               <input
@@ -604,8 +659,12 @@ export function Properties() {
             <button type="button" className="btn" onClick={saveAccount}>
               Save account
             </button>
+            <button type="button" className="btn btn-ghost" onClick={() => setPanelOpen(false)}>
+              Close
+            </button>
           </div>
-        </section>
+          </section>
+        </>
       ) : null}
     </div>
   );
